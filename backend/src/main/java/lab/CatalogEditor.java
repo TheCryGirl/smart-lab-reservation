@@ -1,21 +1,21 @@
 package lab;
 
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** Validates and persists catalog resources as one transaction. */
 @Service
+@Transactional
 public class CatalogEditor {
-    public record Lab(Long id, String code, String name, String location, String description) { }
-    public record Device(Long id, String code, Long lab_id, String name, String description) { }
-    public record Course(Long id, String code, String name, String description,
-                         List<Long> lab_ids) { }
-    public record Material(Long id, Long lab_id, String type, String title, String content) { }
-
     private final JdbcTemplate db;
     private final CatalogReader reader;
 
@@ -24,231 +24,162 @@ public class CatalogEditor {
         this.reader = reader;
     }
 
-    @Transactional
-    public CatalogReader.Lab lab(long actor, Lab data) {
-        if (data == null) {
-            throw new Problem(400, "请求内容不能为空");
+    static String required(String value, String field, int length) {
+        String result = value == null ? "" : value.strip();
+        if (result.isEmpty() || result.length() > length) {
+            throw new Problem(400, field + "不能为空且不能超过 " + length + " 个字符");
         }
-        String code = required(data.code(), "实验室编号", 32);
-        String name = required(data.name(), "实验室名称", 100);
-        String location = required(data.location(), "实验室地点", 120);
-        String description = optional(data.description(), "实验室说明", 1000);
-        Long id = key(data.id());
-        if (id != null) {
-            requireRow("lab", id, "实验室不存在");
-        }
-        rejectDuplicate("lab", "code", code, id, "实验室编号已存在");
-
-        String action;
-        if (id == null) {
-            db.update("INSERT INTO lab(code,name,location,description) VALUES (?,?,?,?)",
-                    code, name, location, description);
-            id = lastId();
-            action = "新增";
-        } else {
-            db.update("UPDATE lab SET code=?,name=?,location=?,description=? WHERE id=?",
-                    code, name, location, description, id);
-            action = "更新";
-        }
-        audit(actor, "LAB_SAVE", id, action + "实验室 " + code + " " + name);
-        reader.invalidateAfterCommit();
-        return new CatalogReader.Lab(id, code, name, location, description);
+        return result;
     }
 
-    @Transactional
-    public CatalogReader.Device device(long actor, Device data) {
-        if (data == null) {
-            throw new Problem(400, "请求内容不能为空");
+    static String code(String value) {
+        String result = required(value, "编号", 32);
+        if (!result.matches("[A-Za-z0-9_-]+")) {
+            throw new Problem(400, "编号仅支持字母、数字、横线和下划线");
         }
-        String code = required(data.code(), "设备编号", 32);
-        long labId = reference(data.lab_id(), "所属实验室");
-        String name = required(data.name(), "设备名称", 100);
-        String description = optional(data.description(), "设备说明", 1000);
-        Long id = key(data.id());
-        requireLab(labId, "所属实验室不存在");
+        return result.toUpperCase(Locale.ROOT);
+    }
 
-        if (id != null) {
-            List<Long> previous = db.query("SELECT lab_id FROM device WHERE id=?",
-                    (rs, row) -> rs.getLong(1), id);
-            if (previous.isEmpty()) {
-                throw new Problem(404, "设备不存在");
+    static String description(String value) {
+        String result = value == null ? "" : value.strip();
+        if (result.length() > 1000) {
+            throw new Problem(400, "资源说明不能超过 1000 个字符");
+        }
+        return result;
+    }
+
+    private void checkRoom(Long id) {
+        if (id == null || id <= 0
+                || db.queryForList("SELECT id FROM lab WHERE id=? FOR UPDATE", Long.class, id).isEmpty()) {
+            throw new Problem(400, "请选择有效的实验室");
+        }
+    }
+
+    private long insert(String sql, Object... values) {
+        var key = new GeneratedKeyHolder();
+        db.update(connection -> {
+            var statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            for (int i = 0; i < values.length; i++) {
+                statement.setObject(i + 1, values[i]);
             }
-            if (previous.get(0) != labId && Boolean.TRUE.equals(db.queryForObject(
-                    "SELECT EXISTS(SELECT 1 FROM booking WHERE device_id=?)",
-                    Boolean.class, id))) {
-                throw new Problem(409, "设备已有预约，不能转移所属实验室");
+            return statement;
+        }, key);
+        return key.getKey().longValue();
+    }
+
+    private long persist(Long id, String insertSql, String updateSql, Object... values) {
+        try {
+            if (id == null || id == 0) {
+                return insert(insertSql, values);
             }
-        }
-        rejectDuplicate("device", "code", code, id, "设备编号已存在");
-
-        String action;
-        if (id == null) {
-            db.update("INSERT INTO device(code,lab_id,name,description) VALUES (?,?,?,?)",
-                    code, labId, name, description);
-            id = lastId();
-            action = "新增";
-        } else {
-            db.update("UPDATE device SET code=?,lab_id=?,name=?,description=? WHERE id=?",
-                    code, labId, name, description, id);
-            action = "更新";
-        }
-        audit(actor, "DEVICE_SAVE", id, action + "设备 " + code + " " + name);
-        reader.invalidateAfterCommit();
-        return new CatalogReader.Device(id, code, labId, name, description);
-    }
-
-    @Transactional
-    public CatalogReader.Course course(long actor, Course data) {
-        if (data == null) {
-            throw new Problem(400, "请求内容不能为空");
-        }
-        String code = required(data.code(), "课程编号", 32);
-        String name = required(data.name(), "课程名称", 100);
-        String description = optional(data.description(), "课程说明", 1000);
-        Long id = key(data.id());
-        if (id != null) {
-            requireRow("course", id, "课程不存在");
-        }
-        rejectDuplicate("course", "code", code, id, "课程编号已存在");
-
-        List<Long> labIds = new ArrayList<>();
-        if (data.lab_ids() != null) {
-            for (Long raw : data.lab_ids()) {
-                long labId = reference(raw, "关联实验室");
-                if (!labIds.contains(labId)) {
-                    labIds.add(labId);
-                }
+            var args = new ArrayList<>(List.of(values));
+            args.add(id);
+            if (db.update(updateSql, args.toArray()) == 0) {
+                throw new Problem(404, "资源不存在，请刷新目录");
             }
+            return id;
+        } catch (DuplicateKeyException duplicate) {
+            throw new Problem(409, "资源编号或同类资料标题已存在");
         }
-        labIds.sort(Long::compareTo);
-        for (long labId : labIds) {
-            requireLab(labId, "关联实验室不存在");
-        }
-
-        String action;
-        if (id == null) {
-            db.update("INSERT INTO course(code,name,description) VALUES (?,?,?)",
-                    code, name, description);
-            id = lastId();
-            action = "新增";
-        } else {
-            db.update("UPDATE course SET code=?,name=?,description=? WHERE id=?",
-                    code, name, description, id);
-            db.update("DELETE FROM lab_course WHERE course_id=?", id);
-            action = "更新";
-        }
-        for (long labId : labIds) {
-            db.update("INSERT INTO lab_course(lab_id,course_id) VALUES (?,?)", labId, id);
-        }
-        audit(actor, "COURSE_SAVE", id, action + "课程 " + code + " " + name);
-        reader.invalidateAfterCommit();
-        return new CatalogReader.Course(id, code, name, description, List.copyOf(labIds));
     }
 
-    @Transactional
-    public CatalogReader.Material material(long actor, Material data) {
-        if (data == null) {
-            throw new Problem(400, "请求内容不能为空");
-        }
-        long labId = reference(data.lab_id(), "所属实验室");
-        String type = required(data.type(), "资料类型", 12).toUpperCase(Locale.ROOT);
-        if (!"MANUAL".equals(type) && !"RULE".equals(type)) {
-            throw new Problem(400, "资料类型须为 MANUAL 或 RULE");
-        }
-        String title = required(data.title(), "资料标题", 120);
-        String content = required(data.content(), "资料正文", 16000);
-        Long id = key(data.id());
-        requireLab(labId, "所属实验室不存在");
-        if (id != null) {
-            requireRow("material", id, "资料不存在");
-        }
-        if (Boolean.TRUE.equals(db.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM material
-                  WHERE lab_id=? AND type=? AND title=? AND id<>?)
-                """, Boolean.class, labId, type, title, id == null ? 0L : id))) {
-            throw new Problem(409, "同一实验室同类资料标题不能重复");
-        }
-
-        String action;
-        if (id == null) {
-            db.update("INSERT INTO material(lab_id,type,title,content) VALUES (?,?,?,?)",
-                    labId, type, title, content);
-            id = lastId();
-            action = "新增";
-        } else {
-            db.update("UPDATE material SET lab_id=?,type=?,title=?,content=? WHERE id=?",
-                    labId, type, title, content, id);
-            action = "更新";
-        }
-        audit(actor, "MATERIAL_SAVE", id, action + "资料 " + title + " (" + type + ")");
-        reader.invalidateAfterCommit();
-        return new CatalogReader.Material(id, labId, type, title, content);
-    }
-
-    private Long key(Long id) {
-        return id == null || id <= 0 ? null : id;
-    }
-
-    private long reference(Long id, String field) {
-        if (id == null || id <= 0) {
-            throw new Problem(400, field + "无效");
-        }
+    private long published(long actor, long id, String kind, boolean created) {
+        db.update("INSERT INTO audit_log(actor_id,action,target_id,detail) VALUES (?,?,?,?)",
+                actor, "CATALOG_" + kind, id, created ? "新增发布" : "编辑发布");
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                reader.invalidate();
+            }
+        });
         return id;
     }
 
-    private void requireRow(String table, long id, String message) {
-        if (!Boolean.TRUE.equals(db.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM " + table + " WHERE id=?)", Boolean.class, id))) {
-            throw new Problem(404, message);
+    public long lab(long actor, Catalog.Lab data) {
+        long id = persist(data.id(),
+                "INSERT INTO lab(code,name,location,description) VALUES (?,?,?,?)",
+                "UPDATE lab SET code=?,name=?,location=?,description=? WHERE id=?",
+                code(data.code()), required(data.name(), "名称", 100),
+                required(data.location(), "地点", 120), description(data.description()));
+        return published(actor, id, "LAB", isNew(data.id()));
+    }
+
+    private static boolean isNew(Long id) {
+        return id == null || id == 0;
+    }
+
+    public long device(long actor, Catalog.Device data) {
+        if (isNew(data.id())) {
+            checkRoom(data.lab_id());
+        } else {
+            // 目录编辑频率低，按统一顺序锁定房间，防止转移时另一个请求写入旧房间的占用。
+            var rooms = db.queryForList("SELECT id FROM lab ORDER BY id FOR UPDATE", Long.class);
+            if (!rooms.contains(data.lab_id())) {
+                throw new Problem(400, "请选择有效的实验室");
+            }
+            var old = db.queryForList("SELECT lab_id FROM device WHERE id=? FOR UPDATE", Long.class, data.id());
+            if (old.isEmpty()) {
+                throw new Problem(404, "设备不存在");
+            }
+            if (!old.get(0).equals(data.lab_id()) && referenced(data.id())) {
+                throw new Problem(409, "已有预约、排课或开放设置引用该设备，不能变更所属房间");
+            }
         }
+        long id = persist(data.id(),
+                "INSERT INTO device(code,lab_id,name,description) VALUES (?,?,?,?)",
+                "UPDATE device SET code=?,lab_id=?,name=?,description=? WHERE id=?",
+                code(data.code()), data.lab_id(), required(data.name(), "设备名称", 100),
+                description(data.description()));
+        return published(actor, id, "DEVICE", isNew(data.id()));
     }
 
-    private void requireLab(long id, String message) {
-        if (!Boolean.TRUE.equals(db.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM lab WHERE id=?)", Boolean.class, id))) {
-            throw new Problem(400, message);
+    private boolean referenced(long device) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM booking WHERE device_id=?)
+                    OR EXISTS(SELECT 1 FROM availability WHERE device_id=?)
+                    OR EXISTS(SELECT 1 FROM schedule WHERE FIND_IN_SET(?,device_ids)>0)
+                """, Boolean.class, device, device, Long.toString(device)));
+    }
+
+    public long course(long actor, Catalog.Course data) {
+        List<Long> selected = data.lab_ids();
+        if (selected == null || selected.isEmpty() || selected.stream().anyMatch(r -> r == null || r <= 0)
+                || selected.stream().distinct().count() != selected.size()) {
+            throw new Problem(400, "请至少关联一间实验室，且不能重复");
         }
-    }
-
-    private void rejectDuplicate(String table, String column, String value, Long id, String message) {
-        if (Boolean.TRUE.equals(db.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM " + table + " WHERE " + column + "=? AND id<>?)",
-                Boolean.class, value, id == null ? 0L : id))) {
-            throw new Problem(409, message);
+        var rooms = db.queryForList("SELECT id FROM lab ORDER BY id FOR UPDATE", Long.class);
+        if (!rooms.containsAll(selected)) {
+            throw new Problem(400, "课程引用的实验室不存在");
         }
-    }
-
-    private long lastId() {
-        return db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-    }
-
-    private void audit(long actor, String action, long target, String detail) {
-        String value = detail.length() > 500 ? detail.substring(0, 500) : detail;
-        db.update("INSERT INTO audit_log(actor_id,action,target_id,detail) VALUES (?,?,?,?)",
-                actor, action, target, value);
-    }
-
-    private static String text(String value) {
-        return value == null ? "" : value.strip();
-    }
-
-    private static String required(String value, String field, int max) {
-        String text = text(value);
-        if (text.isEmpty()) {
-            throw new Problem(400, field + "不能为空");
+        if (!isNew(data.id())) {
+            var used = db.queryForList("SELECT DISTINCT lab_id FROM schedule WHERE course_id=?",
+                    Long.class, data.id());
+            if (!selected.containsAll(used)) {
+                throw new Problem(409, "已有排课使用该实验室，请保留课程关联");
+            }
         }
-        if (text.codePointCount(0, text.length()) > max) {
-            throw new Problem(400, field + "不能超过 " + max + " 个字符");
+        long id = persist(data.id(),
+                "INSERT INTO course(code,name,description) VALUES (?,?,?)",
+                "UPDATE course SET code=?,name=?,description=? WHERE id=?",
+                code(data.code()), required(data.name(), "课程名称", 100), description(data.description()));
+        db.update("DELETE FROM lab_course WHERE course_id=?", id);
+        for (long room : selected) {
+            db.update("INSERT INTO lab_course(lab_id,course_id) VALUES (?,?)", room, id);
         }
-        return text;
+        return published(actor, id, "COURSE", isNew(data.id()));
     }
 
-    private static String optional(String value, String field, int max) {
-        String text = text(value);
-        if (text.codePointCount(0, text.length()) > max) {
-            throw new Problem(400, field + "不能超过 " + max + " 个字符");
+    public long material(long actor, Catalog.Material data) {
+        checkRoom(data.lab_id());
+        String type = required(data.type(), "资料类别", 12);
+        if (!Set.of("MANUAL", "RULE").contains(type)) {
+            throw new Problem(400, "请选择操作手册或管理办法");
         }
-        return text;
+        long id = persist(data.id(),
+                "INSERT INTO material(lab_id,type,title,content) VALUES (?,?,?,?)",
+                "UPDATE material SET lab_id=?,type=?,title=?,content=? WHERE id=?",
+                data.lab_id(), type, required(data.title(), "资料标题", 120),
+                required(data.content(), "资料正文", 16000));
+        return published(actor, id, "MATERIAL", isNew(data.id()));
     }
 }
-
