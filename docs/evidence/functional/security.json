@@ -1,0 +1,79 @@
+[
+  {
+    "request": "GET /api/auth/me",
+    "status": 401,
+    "response": {
+      "message": "请先登录"
+    }
+  },
+  {
+    "request": "GET /api/auth/me",
+    "status": 401,
+    "response": {
+      "message": "请先登录"
+    }
+  },
+  {
+    "request": "GET /api/auth/me",
+    "status": 401,
+    "response": {
+      "message": "请先登录"
+    }
+  },
+  {
+    "request": "GET /api/admin/users",
+    "status": 403,
+    "response": {
+      "message": "需要管理员权限"
+    }
+  },
+  {
+    "request": "POST /api/bookings",
+    "status": 409,
+    "response": {
+      "message": "2026-12-23 第 2 节设备已预约，请选择其他时段"
+    }
+  },
+  {
+    "request": "POST /api/bookings",
+    "status": 409,
+    "response": {
+      "message": "2026-12-23 第 6 节整室已预约，请选择其他时段"
+    }
+  },
+  {
+    "request": "POST /api/bookings",
+    "status": 409,
+    "response": {
+      "message": "2026-12-23 第 1 节设备已预约，请选择其他时段"
+    }
+  },
+  {
+    "request": "POST /api/bookings",
+    "status": 409,
+    "response": {
+      "message": "2026-12-23 第 3 节实验课占用整室，请选择其他时段"
+    }
+  },
+  {
+    "request": "GET /api/bookings/2/events",
+    "status": 404,
+    "response": {
+      "message": "未找到预约记录"
+    }
+  },
+  {
+    "request": "POST /api/bookings/2/cancel",
+    "status": 404,
+    "response": {
+      "message": "未找到本人的预约"
+    }
+  },
+  {
+    "request": "POST /api/messages/7/read",
+    "status": 404,
+    "response": {
+      "message": "未找到站内信"
+    }
+  }
+]
