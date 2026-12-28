@@ -1,0 +1,33 @@
+CREATE TABLE IF NOT EXISTS booking (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ user_id BIGINT NOT NULL, lab_id BIGINT NOT NULL, device_id BIGINT,
+ day DATE NOT NULL, start_slot INT NOT NULL, end_slot INT NOT NULL,
+ status VARCHAR(12) NOT NULL DEFAULT 'ACTIVE', version INT NOT NULL DEFAULT 1,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(user_id) REFERENCES account(id), FOREIGN KEY(lab_id) REFERENCES lab(id),
+ FOREIGN KEY(device_id) REFERENCES device(id),
+ CHECK(start_slot BETWEEN 1 AND 10 AND end_slot BETWEEN start_slot AND 10),
+ CHECK(status IN ('ACTIVE','CANCELLED')),
+ INDEX idx_room_day(lab_id,day,status), INDEX idx_owner(user_id,id)
+);
+CREATE TABLE IF NOT EXISTS schedule (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, lab_id BIGINT NOT NULL, course_id BIGINT NOT NULL,
+ device_ids VARCHAR(500) NOT NULL DEFAULT '', day DATE NOT NULL, start_slot INT NOT NULL, end_slot INT NOT NULL,
+ batch_id VARCHAR(40) NOT NULL, row_no INT NOT NULL,
+ FOREIGN KEY(lab_id) REFERENCES lab(id), FOREIGN KEY(course_id) REFERENCES course(id),
+ CHECK(start_slot BETWEEN 1 AND 10 AND end_slot BETWEEN start_slot AND 10),
+ UNIQUE KEY uk_line(batch_id,row_no), INDEX idx_class(lab_id,day)
+);
+CREATE TABLE IF NOT EXISTS availability (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, lab_id BIGINT NOT NULL, device_id BIGINT NOT NULL DEFAULT 0,
+ day DATE NOT NULL, slot INT NOT NULL, is_open TINYINT NOT NULL,
+ FOREIGN KEY(lab_id) REFERENCES lab(id), CHECK(slot BETWEEN 1 AND 10),
+ UNIQUE KEY uk_window(lab_id,day,device_id,slot)
+);
+CREATE TABLE IF NOT EXISTS import_batch (
+ id VARCHAR(40) PRIMARY KEY, owner_id BIGINT NOT NULL, payload MEDIUMTEXT NOT NULL,
+ result MEDIUMTEXT, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(owner_id) REFERENCES account(id)
+);
+
