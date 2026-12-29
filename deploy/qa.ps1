@@ -20,5 +20,5 @@ if (Test-LabPort 18087) {throw 'Port 18087 is busy'}
 Copy-Item -LiteralPath $jar -Destination "$instance/qa.jar"
 Push-Location $homeDir
 try {
-    java.exe "-Dfile.encoding=UTF-8" -Xmx512m -jar .local/qa.jar "--spring.web.resources.static-locations=file:./frontend/dist/,classpath:/static/"
+    java.exe "-Dfile.encoding=UTF-8" "-Dlab.ai.file=$homeDir\backend\config\assistant.properties" -Xmx512m -jar .local/qa.jar "--spring.web.resources.static-locations=file:./frontend/dist/,classpath:/static/"
 } finally { Pop-Location; $env:LAB_DB_PASSWORD=$null }

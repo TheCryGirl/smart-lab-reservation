@@ -12,5 +12,5 @@ if (!(Test-Path "$target/lab-1.0.0.jar")) {throw 'Run deploy/build.ps1 before st
 Write-Host 'Wait for LAB_READY and visit http://127.0.0.1:18086/  (Ctrl+C to stop)'
 Push-Location $target
 try {
-    java.exe "-Dfile.encoding=UTF-8" -Xmx1g -jar lab-1.0.0.jar
+    java.exe "-Dfile.encoding=UTF-8" "-Dlab.ai.file=$homeDir\backend\config\assistant.properties" -Xmx1g -jar lab-1.0.0.jar
 } finally { Pop-Location; $env:LAB_DB_PASSWORD=$null }
