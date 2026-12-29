@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Auth.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">Auth.java</span></div><h1>Auth.java</h1><pre class="source lang-java linenums">package lab;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
+
+@Component
+public class Auth {
+<span class="fc" id="L11">    public record User(long id, String username, String name, String role,</span>
+                       boolean can_book, boolean enabled) { }
+
+    static final String FIELDS = &quot;SELECT id,username,name,role,can_book,enabled FROM account&quot;;
+<span class="fc" id="L15">    static final RowMapper&lt;User&gt; USER = (rs, row) -&gt; new User(rs.getLong(&quot;id&quot;),</span>
+<span class="fc" id="L16">            rs.getString(&quot;username&quot;), rs.getString(&quot;name&quot;), rs.getString(&quot;role&quot;),</span>
+<span class="fc" id="L17">            rs.getBoolean(&quot;can_book&quot;), rs.getBoolean(&quot;enabled&quot;));</span>
+    private static final String KEY = &quot;accountId&quot;;
+
+    private final JdbcTemplate db;
+    private final HttpServletRequest request;
+
+<span class="fc" id="L23">    public Auth(JdbcTemplate db, HttpServletRequest request) {</span>
+<span class="fc" id="L24">        this.db = db;</span>
+<span class="fc" id="L25">        this.request = request;</span>
+<span class="fc" id="L26">    }</span>
+
+    void logout() {
+<span class="fc" id="L29">        HttpSession old = request.getSession(false);</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        if (old != null) {</span>
+<span class="fc" id="L31">            old.invalidate();</span>
+        }
+<span class="fc" id="L33">    }</span>
+
+    User login(User user) {
+<span class="fc" id="L36">        logout();</span>
+<span class="fc" id="L37">        request.getSession(true).setAttribute(KEY, user.id());</span>
+<span class="fc" id="L38">        return user;</span>
+    }
+
+    public User current() {
+<span class="fc" id="L42">        HttpSession session = request.getSession(false);</span>
+<span class="pc bpc" id="L43" title="1 of 4 branches missed.">        if (session == null || !(session.getAttribute(KEY) instanceof Long id)) {</span>
+<span class="fc" id="L44">            throw new Problem(401, &quot;请先登录&quot;);</span>
+        }
+        // 会话只缓存编号，停用或调整授权后下一次请求立即生效。
+<span class="fc" id="L47">        var found = db.query(FIELDS + &quot; WHERE id=?&quot;, USER, id);</span>
+<span class="pc bpc" id="L48" title="1 of 4 branches missed.">        if (found.isEmpty() || !found.get(0).enabled()) {</span>
+<span class="fc" id="L49">            logout();</span>
+<span class="fc" id="L50">            throw new Problem(401, &quot;账号已停用或不存在，请联系管理员&quot;);</span>
+        }
+<span class="fc" id="L52">        return found.get(0);</span>
+    }
+
+    public User admin() {
+<span class="fc" id="L56">        User user = current();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (!&quot;ADMIN&quot;.equals(user.role())) {</span>
+<span class="fc" id="L58">            throw new Problem(403, &quot;需要管理员权限&quot;);</span>
+        }
+<span class="fc" id="L60">        return user;</span>
+    }
+
+    public User member() {
+<span class="fc" id="L64">        User user = current();</span>
+<span class="pc bpc" id="L65" title="1 of 4 branches missed.">        if (!&quot;TEACHER&quot;.equals(user.role()) &amp;&amp; !&quot;STUDENT&quot;.equals(user.role())) {</span>
+<span class="fc" id="L66">            throw new Problem(403, &quot;仅限师生操作&quot;);</span>
+        }
+<span class="fc" id="L68">        return user;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

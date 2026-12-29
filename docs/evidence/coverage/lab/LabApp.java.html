@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LabApp.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">LabApp.java</span></div><h1>LabApp.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.util.Map;
+import java.util.TimeZone;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+@SpringBootApplication
+<span class="fc" id="L19">public class LabApp {</span>
+    public static void main(String[] args) {
+<span class="nc" id="L21">        TimeZone.setDefault(TimeZone.getTimeZone(&quot;Asia/Shanghai&quot;));</span>
+<span class="nc" id="L22">        SpringApplication.run(LabApp.class, args);</span>
+<span class="nc" id="L23">    }</span>
+
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+<span class="fc" id="L26">    public void ready() {org.slf4j.LoggerFactory.getLogger(LabApp.class).info(&quot;LAB_READY&quot;);}</span>
+
+    @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name=&quot;LAB_DEMO&quot;,havingValue=&quot;true&quot;,matchIfMissing=true)
+    ApplicationRunner demo(DemoData data, JdbcTemplate db) {
+<span class="fc" id="L31">        return args -&gt; {</span>
+<span class="fc" id="L32">            data.seed();</span>
+<span class="pc bpc" id="L33" title="1 of 2 branches missed.">            if (db.queryForObject(&quot;SELECT count(*) FROM schedule&quot;, Integer.class)==0) {</span>
+<span class="nc" id="L34">                db.update(&quot;&quot;&quot;</span>
+                    INSERT INTO schedule(lab_id,course_id,device_ids,day,start_slot,end_slot,batch_id,row_no)
+                    SELECT id,(SELECT id FROM course WHERE code='K01'),'',CURRENT_DATE + INTERVAL 1 DAY,
+                    3,4,'DEMO',id FROM lab WHERE code IN ('A301','B201','C101')
+                    &quot;&quot;&quot;);
+            }
+<span class="fc" id="L40">        };</span>
+    }
+}
+
+@RestControllerAdvice
+<span class="fc" id="L45">class Errors {</span>
+    @ExceptionHandler(Problem.class)
+    ResponseEntity&lt;?&gt; fail(Problem e) {
+<span class="nc" id="L48">        return ResponseEntity.status(e.status).body(Map.of(&quot;message&quot;,e.getMessage()));</span>
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class,
+        MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class,
+        java.time.DateTimeException.class, MaxUploadSizeExceededException.class})
+    ResponseEntity&lt;?&gt; invalid(Exception e) {
+<span class="nc" id="L55">        return fail(new Problem(400,&quot;请检查日期、字段类型和文件大小（最大 1 MB）&quot;));</span>
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity&lt;?&gt; invalidRow(Exception e) {
+<span class="nc" id="L60">        return fail(new Problem(409,&quot;记录重复或仍受其他数据引用，请核对后重试&quot;));</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

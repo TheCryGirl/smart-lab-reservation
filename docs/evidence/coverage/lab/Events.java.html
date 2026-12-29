@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Events.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">Events.java</span></div><h1>Events.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Each committed booking version produces one immutable event and one private inbox item. */
+@Service
+public class Events {
+    private final JdbcTemplate db;
+
+<span class="fc" id="L14">    public Events(JdbcTemplate db) {</span>
+<span class="fc" id="L15">        this.db = db;</span>
+<span class="fc" id="L16">    }</span>
+
+<span class="fc" id="L18">    public record Event(long id, String kind, String body, LocalDateTime created_at) {}</span>
+<span class="fc" id="L19">    public record Message(long id, String kind, String body, LocalDateTime created_at, boolean is_read) {}</span>
+
+    @Transactional
+    public void emit(long userId, long bookingId, int version, String kind, String body) {
+        // Retrying a version preserves its first body, timestamp and read status.
+<span class="fc" id="L24">        db.update(&quot;&quot;&quot;</span>
+                INSERT INTO booking_event(booking_id, version, kind, body)
+                VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id
+<span class="fc" id="L27">                &quot;&quot;&quot;, bookingId, version, kind, body);</span>
+        // Derive the recipient from the saved booking, never from request parameters.
+<span class="fc" id="L29">        int matched = db.update(&quot;&quot;&quot;</span>
+                INSERT INTO inbox(event_id, user_id)
+                SELECT e.id, b.user_id
+                FROM booking_event e JOIN booking b ON b.id = e.booking_id
+                WHERE e.booking_id = ? AND e.version = ? AND b.user_id = ?
+                ON DUPLICATE KEY UPDATE id = inbox.id
+<span class="fc" id="L35">                &quot;&quot;&quot;, bookingId, version, userId);</span>
+<span class="fc bfc" id="L36" title="All 4 branches covered.">        if (matched == 0 &amp;&amp; !Boolean.TRUE.equals(db.queryForObject(&quot;&quot;&quot;</span>
+                SELECT EXISTS(SELECT 1 FROM inbox i JOIN booking_event e ON e.id = i.event_id
+                  WHERE e.booking_id = ? AND e.version = ? AND i.user_id = ?)
+<span class="fc" id="L39">                &quot;&quot;&quot;, Boolean.class, bookingId, version, userId))) {</span>
+<span class="fc" id="L40">            throw new Problem(409, &quot;收件人与预约人不一致，操作已撤回&quot;);</span>
+        }
+<span class="fc" id="L42">    }</span>
+
+    public List&lt;Event&gt; history(long userId, long bookingId) {
+<span class="fc" id="L45">        List&lt;Event&gt; events = db.query(&quot;&quot;&quot;</span>
+                SELECT e.id, e.kind, e.body, e.created_at
+                FROM booking_event e JOIN booking b ON b.id = e.booking_id
+                WHERE e.booking_id = ? AND b.user_id = ?
+                ORDER BY e.version, e.id
+<span class="fc" id="L50">                &quot;&quot;&quot;, (rs, n) -&gt; new Event(rs.getLong(1), rs.getString(2), rs.getString(3),</span>
+<span class="fc" id="L51">                rs.getObject(4, LocalDateTime.class)), bookingId, userId);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (events.isEmpty()) {</span>
+<span class="fc" id="L53">            throw new Problem(404, &quot;未找到预约记录&quot;);</span>
+        }
+<span class="fc" id="L55">        return events;</span>
+    }
+
+    public List&lt;Message&gt; messages(long userId) {
+<span class="fc" id="L59">        return db.query(&quot;&quot;&quot;</span>
+                SELECT i.id, e.kind, e.body, e.created_at, i.read_at IS NOT NULL
+                FROM inbox i JOIN booking_event e ON e.id = i.event_id
+                WHERE i.user_id = ? ORDER BY i.id DESC
+<span class="fc" id="L63">                &quot;&quot;&quot;, (rs, n) -&gt; new Message(rs.getLong(1), rs.getString(2), rs.getString(3),</span>
+<span class="fc" id="L64">                rs.getObject(4, LocalDateTime.class), rs.getBoolean(5)), userId);</span>
+    }
+
+    public void read(long userId, long messageId) {
+<span class="fc" id="L68">        int changed = db.update(&quot;&quot;&quot;</span>
+                UPDATE inbox SET read_at = CURRENT_TIMESTAMP(3)
+                WHERE id = ? AND user_id = ? AND read_at IS NULL
+<span class="fc" id="L71">                &quot;&quot;&quot;, messageId, userId);</span>
+<span class="fc bfc" id="L72" title="All 4 branches covered.">        if (changed == 0 &amp;&amp; !Boolean.TRUE.equals(db.queryForObject(</span>
+                &quot;SELECT EXISTS(SELECT 1 FROM inbox WHERE id = ? AND user_id = ?)&quot;,
+<span class="fc" id="L74">                Boolean.class, messageId, userId))) {</span>
+<span class="fc" id="L75">            throw new Problem(404, &quot;未找到站内信&quot;);</span>
+        }
+<span class="fc" id="L77">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

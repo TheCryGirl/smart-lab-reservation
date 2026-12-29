@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Roster.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">Roster.java</span></div><h1>Roster.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Component;
+
+/** 本地教学用名册，仅用于精确匹配，不提供名册查询接口。 */
+@Component
+public class Roster {
+<span class="fc" id="L15">    record Person(String username, String name, String role) { }</span>
+
+<span class="fc" id="L17">    private final Map&lt;String, Person&gt; people = new HashMap&lt;&gt;();</span>
+
+<span class="fc" id="L19">    public Roster() throws IOException {</span>
+<span class="fc" id="L20">        var source = new ClassPathResource(&quot;roster.csv&quot;);</span>
+<span class="fc" id="L21">        try (var reader = new BufferedReader(new InputStreamReader(</span>
+<span class="fc" id="L22">                source.getInputStream(), StandardCharsets.UTF_8))) {</span>
+<span class="pc bpc" id="L23" title="1 of 2 branches missed.">            if (!&quot;username,name,role&quot;.equals(reader.readLine())) {</span>
+<span class="nc" id="L24">                throw new IOException(&quot;名册表头不正确&quot;);</span>
+            }
+            String line;
+<span class="fc bfc" id="L27" title="All 2 branches covered.">            while ((line = reader.readLine()) != null) {</span>
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">                if (line.isBlank()) {</span>
+<span class="nc" id="L29">                    continue;</span>
+                }
+<span class="fc" id="L31">                String[] parts = line.split(&quot;,&quot;, -1);</span>
+<span class="pc bpc" id="L32" title="3 of 6 branches missed.">                if (parts.length != 3 || parts[0].isBlank() || parts[1].isBlank()</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">                        || !(&quot;STUDENT&quot;.equals(parts[2]) || &quot;TEACHER&quot;.equals(parts[2]))) {</span>
+<span class="nc" id="L34">                    throw new IOException(&quot;名册存在无效行&quot;);</span>
+                }
+<span class="fc" id="L36">                var person = new Person(parts[0], parts[1], parts[2]);</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">                if (people.putIfAbsent(person.username(), person) != null) {</span>
+<span class="nc" id="L38">                    throw new IOException(&quot;名册存在重复学工号&quot;);</span>
+                }
+<span class="fc" id="L40">            }</span>
+        }
+<span class="fc" id="L42">    }</span>
+
+    Person lookup(String username) {
+<span class="fc" id="L45">        return people.get(username);</span>
+    }
+
+    void check(String username, String name, String role) {
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (!new Person(username, name, role).equals(lookup(username))) {</span>
+<span class="fc" id="L50">            throw new Problem(400, &quot;学工号、姓名与身份不匹配，请核对后重试&quot;);</span>
+        }
+<span class="fc" id="L52">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

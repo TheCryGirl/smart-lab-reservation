@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>IdentityApi.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">IdentityApi.java</span></div><h1>IdentityApi.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.util.List;
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping(&quot;/api&quot;)
+public class IdentityApi {
+    private final Auth auth;
+    private final IdentityService identities;
+
+<span class="fc" id="L18">    public IdentityApi(Auth auth, IdentityService identities) {</span>
+<span class="fc" id="L19">        this.auth = auth;</span>
+<span class="fc" id="L20">        this.identities = identities;</span>
+<span class="fc" id="L21">    }</span>
+
+    @PostMapping(&quot;/auth/register&quot;)
+    public Auth.User register(@RequestBody IdentityService.Registration data) {
+<span class="fc" id="L25">        return auth.login(identities.register(data));</span>
+    }
+
+    @PostMapping(&quot;/auth/login&quot;)
+    public Auth.User login(@RequestBody IdentityService.Credentials data) {
+<span class="fc" id="L30">        return auth.login(identities.verify(data));</span>
+    }
+
+    @GetMapping(&quot;/auth/me&quot;)
+    public Auth.User me() {
+<span class="nc" id="L35">        return auth.current();</span>
+    }
+
+    @PostMapping(&quot;/auth/logout&quot;)
+    public Map&lt;String, Boolean&gt; logout() {
+<span class="fc" id="L40">        auth.logout();</span>
+<span class="fc" id="L41">        return Map.of(&quot;ok&quot;, true);</span>
+    }
+
+    @GetMapping(&quot;/admin/users&quot;)
+    public List&lt;Auth.User&gt; users() {
+<span class="nc" id="L46">        auth.admin();</span>
+<span class="nc" id="L47">        return identities.users();</span>
+    }
+
+    @PostMapping(&quot;/admin/users/{id}&quot;)
+    public Auth.User update(@PathVariable long id, @RequestBody IdentityService.Change data) {
+<span class="nc" id="L52">        return identities.update(auth.admin().id(), id, data);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

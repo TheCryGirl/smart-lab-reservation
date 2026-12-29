@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Slots.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">Slots.java</span></div><h1>Slots.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.time.*;
+import java.util.*;
+
+public final class Slots {
+<span class="fc" id="L7">    private static final List&lt;LocalTime&gt; START=List.of(&quot;08:00&quot;,&quot;08:50&quot;,&quot;10:00&quot;,&quot;10:50&quot;,&quot;14:00&quot;,</span>
+<span class="fc" id="L8">        &quot;14:50&quot;,&quot;16:00&quot;,&quot;16:50&quot;,&quot;19:00&quot;,&quot;19:50&quot;).stream().map(LocalTime::parse).toList();</span>
+
+    private Slots() {}
+<span class="fc" id="L11">    public static LocalTime begin(int slot) {return START.get(slot-1);}</span>
+<span class="fc" id="L12">    public static LocalTime finish(int slot) {return begin(slot).plusMinutes(45);}</span>
+    public static void validate(LocalDate day,int first,int last) {
+<span class="fc bfc" id="L14" title="All 8 branches covered.">        if(day==null || first&lt;1 || last&gt;10 || first&gt;last)</span>
+<span class="fc" id="L15">            throw new Problem(400,&quot;请选择同日第 1 至 10 节之间的连续时段&quot;);</span>
+<span class="fc" id="L16">    }</span>
+    static boolean passed(LocalDate day,int slot) {
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        return !day.atTime(begin(slot)).isAfter(LocalDateTime.now());</span>
+    }
+    static boolean visible(LocalDate day) {
+<span class="fc" id="L21">        long days=day.toEpochDay()-LocalDate.now().toEpochDay();</span>
+<span class="pc bpc" id="L22" title="1 of 4 branches missed.">        return days&gt;=-27 &amp;&amp; days&lt;=27;</span>
+    }
+<span class="pc bpc" id="L24" title="1 of 4 branches missed.">    static boolean overlaps(int a,int b,int c,int d) {return a&lt;=d &amp;&amp; c&lt;=b;}</span>
+<span class="fc bfc" id="L25" title="All 6 branches covered.">    static boolean clashes(long one,long other) {return one==0 || other==0 || one==other;}</span>
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

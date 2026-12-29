@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DemoData.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">DemoData.java</span></div><h1>DemoData.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
+import javax.sql.DataSource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+@Component
+public class DemoData {
+    private final JdbcTemplate db;
+    private final DataSource source;
+    private final Roster roster;
+
+<span class="fc" id="L20">    public DemoData(JdbcTemplate db, DataSource source, Roster roster) {</span>
+<span class="fc" id="L21">        this.db = db;</span>
+<span class="fc" id="L22">        this.source = source;</span>
+<span class="fc" id="L23">        this.roster = roster;</span>
+<span class="fc" id="L24">    }</span>
+
+    /** 仅由入口在演示模式调用。历史数据和学生后来注册的账号均不得重置。 */
+    @Transactional
+    public void seed() {
+<span class="pc bpc" id="L29" title="1 of 2 branches missed.">        if (db.queryForObject(&quot;SELECT COUNT(*) FROM account&quot;, Long.class) &gt; 0</span>
+<span class="nc bnc" id="L30" title="All 2 branches missed.">                || db.queryForObject(&quot;SELECT COUNT(*) FROM lab&quot;, Long.class) &gt; 0) {</span>
+<span class="fc" id="L31">            return;</span>
+        }
+<span class="nc" id="L33">        var sql = new ResourceDatabasePopulator(new ClassPathResource(&quot;demo.sql&quot;));</span>
+<span class="nc" id="L34">        sql.setSqlScriptEncoding(StandardCharsets.UTF_8.name());</span>
+<span class="nc" id="L35">        sql.execute(source);</span>
+<span class="nc" id="L36">        var rows = new ArrayList&lt;Object[]&gt;();</span>
+<span class="nc" id="L37">        var encoder = new BCryptPasswordEncoder();</span>
+<span class="nc bnc" id="L38" title="All 2 branches missed.">        for (int id = 1; id &lt;= 201; id++) {</span>
+<span class="nc bnc" id="L39" title="All 2 branches missed.">            String code = id == 201 ? &quot;T001&quot; : String.format(Locale.ROOT, &quot;S%03d&quot;, id);</span>
+<span class="nc" id="L40">            var person = roster.lookup(code);</span>
+<span class="nc" id="L41">            rows.add(new Object[]{id, code, person.name(), person.role(), encoder.encode(&quot;Demo@12345&quot;), 1});</span>
+        }
+<span class="nc" id="L43">        rows.add(new Object[]{202, &quot;admin&quot;, &quot;实验室管理员&quot;, &quot;ADMIN&quot;, encoder.encode(&quot;Demo@12345&quot;), 0});</span>
+<span class="nc" id="L44">        db.batchUpdate(&quot;INSERT INTO account(id,username,name,role,password_hash,can_book) &quot;</span>
+                + &quot;VALUES (?,?,?,?,?,?)&quot;, rows);
+<span class="nc" id="L46">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ImportService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">ImportService.java</span></div><h1>ImportService.java</h1><pre class="source lang-java linenums">package lab;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.*;
+import java.time.LocalDate;
+import java.util.stream.Collectors;
+import java.io.ByteArrayOutputStream;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+
+@Service
+public class ImportService {
+<span class="fc" id="L18">    static final List&lt;String&gt; HEADER=List.of(&quot;室号&quot;,&quot;课程号&quot;,&quot;日期&quot;,&quot;起始节次&quot;,&quot;结束节次&quot;,&quot;所需设备编号&quot;);</span>
+    private final JdbcTemplate db;
+    private final ObjectMapper json;
+<span class="fc" id="L21">    public ImportService(JdbcTemplate db,ObjectMapper json) {this.db=db;this.json=json;}</span>
+<span class="fc" id="L22">    public record Line(int row_no,List&lt;String&gt; fields) {}</span>
+<span class="fc" id="L23">    public record Detail(int row_no,String result,String reason) {}</span>
+<span class="fc" id="L24">    public record Summary(String batch_id,List&lt;Detail&gt; rows,Map&lt;String,Integer&gt; counts) {}</span>
+<span class="fc" id="L25">    record Lesson(long room,long course,LocalDate day,int first,int last,String devices) {</span>
+        boolean intersects(Lesson other) {
+<span class="nc bnc" id="L27" title="All 6 branches missed.">            return room==other.room &amp;&amp; day.equals(other.day) &amp;&amp; Slots.overlaps(first,last,other.first,other.last);</span>
+        }
+    }
+
+    byte[] template() {
+<span class="fc" id="L32">        try(var book=new XSSFWorkbook();var out=new ByteArrayOutputStream()) {</span>
+<span class="fc" id="L33">            Sheet sheet=book.createSheet(&quot;实验课表&quot;);</span>
+<span class="fc" id="L34">            Row head=sheet.createRow(0);</span>
+<span class="fc" id="L35">            Row row=sheet.createRow(1);</span>
+<span class="fc" id="L36">            List&lt;String&gt; sample=List.of(&quot;A301&quot;,&quot;K01&quot;,LocalDate.now().plusDays(3).toString(),&quot;1&quot;,&quot;2&quot;,&quot;D01&quot;);</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">            for(int i=0;i&lt;HEADER.size();i++) {</span>
+<span class="fc" id="L38">                head.createCell(i).setCellValue(HEADER.get(i));</span>
+<span class="fc" id="L39">                row.createCell(i).setCellValue(sample.get(i));</span>
+<span class="fc" id="L40">                sheet.setColumnWidth(i,18*256);</span>
+            }
+<span class="fc" id="L42">            sheet.createFreezePane(0,1);</span>
+<span class="fc" id="L43">            book.write(out);</span>
+<span class="fc" id="L44">            return out.toByteArray();</span>
+<span class="nc" id="L45">        } catch(java.io.IOException e){throw new Problem(500,&quot;无法生成课表模板&quot;);}</span>
+    }
+
+    static String read(Cell cell,DataFormatter fmt) {
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        if(cell==null) return &quot;&quot;;</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        if(cell.getCellType()==CellType.FORMULA) throw new Problem(400,&quot;请先将公式转换为纯值&quot;);</span>
+<span class="pc bpc" id="L51" title="3 of 4 branches missed.">        if(cell.getCellType()==CellType.NUMERIC &amp;&amp; DateUtil.isCellDateFormatted(cell))</span>
+<span class="nc" id="L52">            return cell.getLocalDateTimeCellValue().toLocalDate().toString();</span>
+<span class="fc" id="L53">        return fmt.formatCellValue(cell).trim();</span>
+    }
+
+    List&lt;Line&gt; parse(MultipartFile file) {
+<span class="pc bpc" id="L57" title="2 of 6 branches missed.">        if(file.isEmpty() || file.getSize()&gt;1048576 || file.getOriginalFilename()==null ||</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">            !file.getOriginalFilename().toLowerCase(Locale.ROOT).endsWith(&quot;.xlsx&quot;))</span>
+<span class="fc" id="L59">            throw new Problem(400,&quot;请使用不超过 1 MB 的 XLSX 课表&quot;);</span>
+<span class="fc" id="L60">        try(var input=file.getInputStream();var wb=new XSSFWorkbook(input)) {</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">            if(wb.getNumberOfSheets()!=1) throw new Problem(400,&quot;请只保留一个工作表&quot;);</span>
+<span class="fc" id="L62">            Sheet sheet=wb.getSheetAt(0);</span>
+<span class="fc" id="L63">            DataFormatter fmt=new DataFormatter(Locale.ROOT);</span>
+<span class="fc" id="L64">            List&lt;Line&gt; list=new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">            if(sheet.getRow(0)==null) throw new Problem(400,&quot;缺少表头&quot;);</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">            for(Row row:sheet) {</span>
+<span class="fc" id="L67">                var fields=new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">                for(int i=0;i&lt;6;i++) fields.add(read(row.getCell(i),fmt));</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">                if(row.getRowNum()==0) {</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">                    if(!fields.equals(HEADER)) throw new Problem(400,&quot;表头不一致，请下载模板&quot;);</span>
+                    continue;
+                }
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                if(fields.stream().allMatch(String::isBlank)) continue;</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                if(list.size()&gt;=200) throw new Problem(400,&quot;单次最多导入 200 行&quot;);</span>
+<span class="fc" id="L75">                list.add(new Line(row.getRowNum()+1,fields));</span>
+<span class="fc" id="L76">            }</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">            if(list.isEmpty()) throw new Problem(400,&quot;课表中没有数据&quot;);</span>
+<span class="fc" id="L78">            return list;</span>
+<span class="nc" id="L79">        } catch(Problem e){throw e;}</span>
+<span class="fc" id="L80">        catch(Exception e){throw new Problem(400,&quot;无法读取 XLSX，请检查文件&quot;);}</span>
+    }
+
+    private long lookup(String sql,String field,Object... args) {
+<span class="fc" id="L84">        var values=db.queryForList(sql,Long.class,args);</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if(values.isEmpty()) throw new IllegalArgumentException(field);</span>
+<span class="fc" id="L86">        return values.get(0);</span>
+    }
+
+    private Lesson resolve(Line line) {
+<span class="fc" id="L90">        var f=line.fields;</span>
+<span class="fc" id="L91">        long room=lookup(&quot;SELECT id FROM lab WHERE code=?&quot;,&quot;室号不存在&quot;,f.get(0));</span>
+<span class="fc" id="L92">        long course=lookup(&quot;&quot;&quot;</span>
+            SELECT c.id FROM course c JOIN lab_course lc ON c.id=lc.course_id WHERE lc.lab_id=? AND c.code=?
+<span class="fc" id="L94">            &quot;&quot;&quot;,&quot;课程号不存在或房间不支持该课程&quot;,room,f.get(1));</span>
+        LocalDate day;
+        int first,last;
+        try {
+<span class="fc" id="L98">            day=LocalDate.parse(f.get(2));</span>
+<span class="fc" id="L99">            first=Integer.parseInt(f.get(3));</span>
+<span class="fc" id="L100">            last=Integer.parseInt(f.get(4));</span>
+<span class="fc" id="L101">            Slots.validate(day,first,last);</span>
+<span class="pc" id="L102">        } catch(Exception e) {throw new IllegalArgumentException(&quot;日期或节次不正确&quot;);}</span>
+<span class="fc" id="L103">        Set&lt;Long&gt; ids=new TreeSet&lt;&gt;();</span>
+<span class="pc bpc" id="L104" title="1 of 4 branches missed.">        if(!f.get(5).isBlank()) for(String code:f.get(5).split(&quot;[,，、]&quot;,-1)) {</span>
+<span class="fc" id="L105">            ids.add(lookup(&quot;SELECT id FROM device WHERE code=? AND lab_id=?&quot;,&quot;设备编号或归属不正确&quot;,code.trim(),room));</span>
+        }
+<span class="fc" id="L107">        String devices=ids.stream().map(Object::toString).collect(Collectors.joining(&quot;,&quot;));</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        if(devices.length()&gt;500) throw new IllegalArgumentException(&quot;设备列表过长&quot;);</span>
+<span class="fc" id="L109">        return new Lesson(room,course,day,first,last,devices);</span>
+    }
+
+    private Detail classify(Line line,Lesson l,List&lt;Lesson&gt; prior) {
+<span class="fc" id="L113">        int n=line.row_no;</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">        if(prior.contains(l) || !db.queryForList(&quot;&quot;&quot;</span>
+             SELECT id FROM schedule WHERE lab_id=? AND course_id=? AND day=? AND start_slot=? AND end_slot=? AND device_ids=?
+<span class="fc bfc" id="L116" title="All 2 branches covered.">             &quot;&quot;&quot;,Long.class,l.room,l.course,l.day,l.first,l.last,l.devices).isEmpty())</span>
+<span class="fc" id="L117">            return new Detail(n,&quot;DUPLICATE&quot;,&quot;重复排课，跳过本行&quot;);</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if(Slots.passed(l.day,l.first)) return new Detail(n,&quot;INVALID&quot;,&quot;日期或节次已过&quot;);</span>
+<span class="fc" id="L119">        String reason=line.fields.get(0)+&quot; &quot;+l.day+&quot; 第 &quot;+l.first+&quot;–&quot;+l.last+&quot; 节&quot;;</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        if(prior.stream().anyMatch(l::intersects) || !db.queryForList(&quot;&quot;&quot;</span>
+            SELECT id FROM schedule WHERE lab_id=? AND day=? AND start_slot&lt;=? AND end_slot&gt;=?
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">            &quot;&quot;&quot;,Long.class,l.room,l.day,l.last,l.first).isEmpty())</span>
+<span class="nc" id="L123">            return new Detail(n,&quot;CONFLICT&quot;,reason+&quot; 与课程冲突&quot;);</span>
+<span class="fc" id="L124">        if(!db.queryForList(&quot;&quot;&quot;</span>
+            SELECT id FROM booking WHERE lab_id=? AND day=? AND start_slot&lt;=? AND end_slot&gt;=? AND status='ACTIVE'
+<span class="fc bfc" id="L126" title="All 2 branches covered.">            &quot;&quot;&quot;,Long.class,l.room,l.day,l.last,l.first).isEmpty())</span>
+<span class="fc" id="L127">            return new Detail(n,&quot;CONFLICT&quot;,reason+&quot; 已有预约&quot;);</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if(!l.devices.isEmpty() &amp;&amp; !db.queryForList(&quot;&quot;&quot;</span>
+            SELECT id FROM availability WHERE lab_id=? AND day=? AND slot BETWEEN ? AND ?
+            AND is_open=0 AND device_id&lt;&gt;0 AND FIND_IN_SET(device_id,?)&gt;0
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">            &quot;&quot;&quot;,Long.class,l.room,l.day,l.first,l.last,l.devices).isEmpty())</span>
+<span class="nc" id="L132">            return new Detail(n,&quot;CONFLICT&quot;,reason+&quot; 所需设备停用&quot;);</span>
+<span class="fc" id="L133">        return new Detail(n,&quot;OK&quot;,reason+&quot; 可排课&quot;);</span>
+    }
+
+    Summary evaluate(String id,List&lt;Line&gt; lines,boolean write) {
+<span class="fc" id="L137">        List&lt;Lesson&gt; prior=new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L138">        List&lt;Detail&gt; details=new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L139">        Map&lt;String,Integer&gt; counts=new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        for(String key:List.of(&quot;OK&quot;,&quot;DUPLICATE&quot;,&quot;INVALID&quot;,&quot;CONFLICT&quot;)) counts.put(key,0);</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        for(Line line:lines) {</span>
+            Detail detail;
+            try {
+<span class="fc" id="L144">                Lesson item=resolve(line);</span>
+<span class="fc" id="L145">                detail=classify(line,item,prior);</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">                if(&quot;OK&quot;.equals(detail.result)) {</span>
+<span class="fc" id="L147">                    prior.add(item);</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">                    if(write) {</span>
+<span class="fc" id="L149">                        db.update(&quot;&quot;&quot;</span>
+                            INSERT INTO schedule(lab_id,course_id,day,start_slot,end_slot,device_ids,batch_id,row_no)
+                            VALUES(?,?,?,?,?,?,?,?)
+<span class="fc" id="L152">                            &quot;&quot;&quot;,item.room,item.course,item.day,item.first,item.last,item.devices,id,line.row_no);</span>
+<span class="fc" id="L153">                        detail=new Detail(line.row_no,&quot;OK&quot;,detail.reason.replace(&quot;可排课&quot;,&quot;已排课&quot;));</span>
+                    }
+                }
+<span class="pc" id="L156">            } catch(IllegalArgumentException e){detail=new Detail(line.row_no,&quot;INVALID&quot;,e.getMessage());}</span>
+<span class="fc" id="L157">            counts.merge(detail.result,1,Integer::sum);</span>
+<span class="fc" id="L158">            details.add(detail);</span>
+<span class="fc" id="L159">        }</span>
+<span class="fc" id="L160">        return new Summary(id,details,counts);</span>
+    }
+
+    @Transactional(rollbackFor=Exception.class)
+    public Summary preview(long uid,MultipartFile file) throws Exception {
+<span class="fc" id="L165">        var lines=parse(file);</span>
+<span class="fc" id="L166">        String id=UUID.randomUUID().toString();</span>
+<span class="fc" id="L167">        db.update(&quot;INSERT INTO import_batch(id,owner_id,payload) VALUES(?,?,?)&quot;,id,uid,json.writeValueAsString(lines));</span>
+<span class="fc" id="L168">        return evaluate(id,lines,false);</span>
+    }
+
+    @Transactional(rollbackFor=Exception.class)
+    public Summary confirm(long uid,String id) throws Exception {
+<span class="fc" id="L173">        var batches=db.queryForList(&quot;SELECT * FROM import_batch WHERE id=? AND owner_id=? FOR UPDATE&quot;,id,uid);</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">        if(batches.isEmpty()) throw new Problem(404,&quot;批次不存在，请重新预检&quot;);</span>
+<span class="fc" id="L175">        var batch=batches.get(0);</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        if(batch.get(&quot;result&quot;)!=null) return json.readValue((String)batch.get(&quot;result&quot;),Summary.class);</span>
+<span class="fc" id="L177">        List&lt;Line&gt; lines=json.readValue((String)batch.get(&quot;payload&quot;),new TypeReference&lt;&gt;(){});</span>
+        // Lock in ascending order once. No preview decision is trusted on confirmation.
+<span class="fc" id="L179">        db.queryForList(&quot;SELECT id FROM lab ORDER BY id FOR UPDATE&quot;,Long.class);</span>
+<span class="fc" id="L180">        Summary result=evaluate(id,lines,true);</span>
+<span class="fc" id="L181">        db.update(&quot;UPDATE import_batch SET result=? WHERE id=?&quot;,json.writeValueAsString(result),id);</span>
+<span class="fc" id="L182">        return result;</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

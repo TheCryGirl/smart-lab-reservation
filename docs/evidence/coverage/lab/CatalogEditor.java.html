@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CatalogEditor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">CatalogEditor.java</span></div><h1>CatalogEditor.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+@Service
+@Transactional
+public class CatalogEditor {
+    private final JdbcTemplate db;
+    private final CatalogReader reader;
+
+<span class="fc" id="L22">    public CatalogEditor(JdbcTemplate db, CatalogReader reader) {</span>
+<span class="fc" id="L23">        this.db = db;</span>
+<span class="fc" id="L24">        this.reader = reader;</span>
+<span class="fc" id="L25">    }</span>
+
+    static String required(String value, String field, int length) {
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">        String result = value == null ? &quot;&quot; : value.strip();</span>
+<span class="pc bpc" id="L29" title="1 of 4 branches missed.">        if (result.isEmpty() || result.length() &gt; length) {</span>
+<span class="fc" id="L30">            throw new Problem(400, field + &quot;不能为空且不能超过 &quot; + length + &quot; 个字符&quot;);</span>
+        }
+<span class="fc" id="L32">        return result;</span>
+    }
+
+    static String code(String value) {
+<span class="fc" id="L36">        String result = required(value, &quot;编号&quot;, 32);</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        if (!result.matches(&quot;[A-Za-z0-9_-]+&quot;)) {</span>
+<span class="fc" id="L38">            throw new Problem(400, &quot;编号仅支持字母、数字、横线和下划线&quot;);</span>
+        }
+<span class="fc" id="L40">        return result.toUpperCase(Locale.ROOT);</span>
+    }
+
+    static String description(String value) {
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        String result = value == null ? &quot;&quot; : value.strip();</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (result.length() &gt; 1000) {</span>
+<span class="fc" id="L46">            throw new Problem(400, &quot;资源说明不能超过 1000 个字符&quot;);</span>
+        }
+<span class="fc" id="L48">        return result;</span>
+    }
+
+    private void checkRoom(Long id) {
+<span class="pc bpc" id="L52" title="1 of 4 branches missed.">        if (id == null || id &lt;= 0</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">                || db.queryForList(&quot;SELECT id FROM lab WHERE id=? FOR UPDATE&quot;, Long.class, id).isEmpty()) {</span>
+<span class="fc" id="L54">            throw new Problem(400, &quot;请选择有效的实验室&quot;);</span>
+        }
+<span class="fc" id="L56">    }</span>
+
+    private long insert(String sql, Object... values) {
+<span class="nc" id="L59">        var key = new GeneratedKeyHolder();</span>
+<span class="nc" id="L60">        db.update(connection -&gt; {</span>
+<span class="nc" id="L61">            var statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);</span>
+<span class="nc bnc" id="L62" title="All 2 branches missed.">            for (int i = 0; i &lt; values.length; i++) {</span>
+<span class="nc" id="L63">                statement.setObject(i + 1, values[i]);</span>
+            }
+<span class="nc" id="L65">            return statement;</span>
+        }, key);
+<span class="nc" id="L67">        return key.getKey().longValue();</span>
+    }
+
+    private long persist(Long id, String insertSql, String updateSql, Object... values) {
+        try {
+<span class="pc bpc" id="L72" title="2 of 4 branches missed.">            if (id == null || id == 0) {</span>
+<span class="nc" id="L73">                return insert(insertSql, values);</span>
+            }
+<span class="fc" id="L75">            var args = new ArrayList&lt;&gt;(List.of(values));</span>
+<span class="fc" id="L76">            args.add(id);</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">            if (db.update(updateSql, args.toArray()) == 0) {</span>
+<span class="nc" id="L78">                throw new Problem(404, &quot;资源不存在，请刷新目录&quot;);</span>
+            }
+<span class="fc" id="L80">            return id;</span>
+<span class="fc" id="L81">        } catch (DuplicateKeyException duplicate) {</span>
+<span class="fc" id="L82">            throw new Problem(409, &quot;资源编号或同类资料标题已存在&quot;);</span>
+        }
+    }
+
+    private long published(long actor, long id, String kind, boolean created) {
+<span class="fc" id="L87">        db.update(&quot;INSERT INTO audit_log(actor_id,action,target_id,detail) VALUES (?,?,?,?)&quot;,</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">                actor, &quot;CATALOG_&quot; + kind, id, created ? &quot;新增发布&quot; : &quot;编辑发布&quot;);</span>
+<span class="fc" id="L89">        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {</span>
+            @Override
+            public void afterCommit() {
+<span class="fc" id="L92">                reader.invalidate();</span>
+<span class="fc" id="L93">            }</span>
+        });
+<span class="fc" id="L95">        return id;</span>
+    }
+
+    public long lab(long actor, Catalog.Lab data) {
+<span class="fc" id="L99">        long id = persist(data.id(),</span>
+                &quot;INSERT INTO lab(code,name,location,description) VALUES (?,?,?,?)&quot;,
+                &quot;UPDATE lab SET code=?,name=?,location=?,description=? WHERE id=?&quot;,
+<span class="fc" id="L102">                code(data.code()), required(data.name(), &quot;名称&quot;, 100),</span>
+<span class="fc" id="L103">                required(data.location(), &quot;地点&quot;, 120), description(data.description()));</span>
+<span class="fc" id="L104">        return published(actor, id, &quot;LAB&quot;, isNew(data.id()));</span>
+    }
+
+    private static boolean isNew(Long id) {
+<span class="pc bpc" id="L108" title="1 of 4 branches missed.">        return id == null || id == 0;</span>
+    }
+
+    public long device(long actor, Catalog.Device data) {
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (isNew(data.id())) {</span>
+<span class="nc" id="L113">            checkRoom(data.lab_id());</span>
+        } else {
+            // 目录编辑频率低，按统一顺序锁定房间，防止转移时另一个请求写入旧房间的占用。
+<span class="fc" id="L116">            var rooms = db.queryForList(&quot;SELECT id FROM lab ORDER BY id FOR UPDATE&quot;, Long.class);</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">            if (!rooms.contains(data.lab_id())) {</span>
+<span class="nc" id="L118">                throw new Problem(400, &quot;请选择有效的实验室&quot;);</span>
+            }
+<span class="fc" id="L120">            var old = db.queryForList(&quot;SELECT lab_id FROM device WHERE id=? FOR UPDATE&quot;, Long.class, data.id());</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">            if (old.isEmpty()) {</span>
+<span class="nc" id="L122">                throw new Problem(404, &quot;设备不存在&quot;);</span>
+            }
+<span class="pc bpc" id="L124" title="2 of 4 branches missed.">            if (!old.get(0).equals(data.lab_id()) &amp;&amp; referenced(data.id())) {</span>
+<span class="fc" id="L125">                throw new Problem(409, &quot;已有预约、排课或开放设置引用该设备，不能变更所属房间&quot;);</span>
+            }
+        }
+<span class="nc" id="L128">        long id = persist(data.id(),</span>
+                &quot;INSERT INTO device(code,lab_id,name,description) VALUES (?,?,?,?)&quot;,
+                &quot;UPDATE device SET code=?,lab_id=?,name=?,description=? WHERE id=?&quot;,
+<span class="nc" id="L131">                code(data.code()), data.lab_id(), required(data.name(), &quot;设备名称&quot;, 100),</span>
+<span class="nc" id="L132">                description(data.description()));</span>
+<span class="nc" id="L133">        return published(actor, id, &quot;DEVICE&quot;, isNew(data.id()));</span>
+    }
+
+    private boolean referenced(long device) {
+<span class="fc" id="L137">        return Boolean.TRUE.equals(db.queryForObject(&quot;&quot;&quot;</span>
+                SELECT EXISTS(SELECT 1 FROM booking WHERE device_id=?)
+                    OR EXISTS(SELECT 1 FROM availability WHERE device_id=?)
+                    OR EXISTS(SELECT 1 FROM schedule WHERE FIND_IN_SET(?,device_ids)&gt;0)
+<span class="fc" id="L141">                &quot;&quot;&quot;, Boolean.class, device, device, Long.toString(device)));</span>
+    }
+
+    public long course(long actor, Catalog.Course data) {
+<span class="fc" id="L145">        List&lt;Long&gt; selected = data.lab_ids();</span>
+<span class="pc bpc" id="L146" title="5 of 10 branches missed.">        if (selected == null || selected.isEmpty() || selected.stream().anyMatch(r -&gt; r == null || r &lt;= 0)</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">                || selected.stream().distinct().count() != selected.size()) {</span>
+<span class="fc" id="L148">            throw new Problem(400, &quot;请至少关联一间实验室，且不能重复&quot;);</span>
+        }
+<span class="fc" id="L150">        var rooms = db.queryForList(&quot;SELECT id FROM lab ORDER BY id FOR UPDATE&quot;, Long.class);</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (!rooms.containsAll(selected)) {</span>
+<span class="fc" id="L152">            throw new Problem(400, &quot;课程引用的实验室不存在&quot;);</span>
+        }
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">        if (!isNew(data.id())) {</span>
+<span class="fc" id="L155">            var used = db.queryForList(&quot;SELECT DISTINCT lab_id FROM schedule WHERE course_id=?&quot;,</span>
+<span class="fc" id="L156">                    Long.class, data.id());</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">            if (!selected.containsAll(used)) {</span>
+<span class="fc" id="L158">                throw new Problem(409, &quot;已有排课使用该实验室，请保留课程关联&quot;);</span>
+            }
+        }
+<span class="nc" id="L161">        long id = persist(data.id(),</span>
+                &quot;INSERT INTO course(code,name,description) VALUES (?,?,?)&quot;,
+                &quot;UPDATE course SET code=?,name=?,description=? WHERE id=?&quot;,
+<span class="nc" id="L164">                code(data.code()), required(data.name(), &quot;课程名称&quot;, 100), description(data.description()));</span>
+<span class="nc" id="L165">        db.update(&quot;DELETE FROM lab_course WHERE course_id=?&quot;, id);</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">        for (long room : selected) {</span>
+<span class="nc" id="L167">            db.update(&quot;INSERT INTO lab_course(lab_id,course_id) VALUES (?,?)&quot;, room, id);</span>
+<span class="nc" id="L168">        }</span>
+<span class="nc" id="L169">        return published(actor, id, &quot;COURSE&quot;, isNew(data.id()));</span>
+    }
+
+    public long material(long actor, Catalog.Material data) {
+<span class="fc" id="L173">        checkRoom(data.lab_id());</span>
+<span class="fc" id="L174">        String type = required(data.type(), &quot;资料类别&quot;, 12);</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        if (!Set.of(&quot;MANUAL&quot;, &quot;RULE&quot;).contains(type)) {</span>
+<span class="fc" id="L176">            throw new Problem(400, &quot;请选择操作手册或管理办法&quot;);</span>
+        }
+<span class="pc" id="L178">        long id = persist(data.id(),</span>
+                &quot;INSERT INTO material(lab_id,type,title,content) VALUES (?,?,?,?)&quot;,
+                &quot;UPDATE material SET lab_id=?,type=?,title=?,content=? WHERE id=?&quot;,
+<span class="fc" id="L181">                data.lab_id(), type, required(data.title(), &quot;资料标题&quot;, 120),</span>
+<span class="fc" id="L182">                required(data.content(), &quot;资料正文&quot;, 16000));</span>
+<span class="nc" id="L183">        return published(actor, id, &quot;MATERIAL&quot;, isNew(data.id()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
