@@ -26,7 +26,14 @@ export type Material = {
   content: string
   lab_id: number
 }
-export type Catalog = { labs: Lab[]; devices: Device[]; courses: Course[]; materials: Material[] }
+export type Period = { start: string; end: string }
+export type Catalog = {
+  periods: Period[]
+  labs: Lab[]
+  devices: Device[]
+  courses: Course[]
+  materials: Material[]
+}
 export const statuses = { ACTIVE: '有效', ENDED: '已结束', CANCELLED: '已取消' }
 export type Booking = {
   id: number
@@ -46,7 +53,13 @@ export type HistoryItem = { id: number; kind: keyof typeof kinds; body: string; 
 export type Message = HistoryItem & { is_read: boolean }
 export const user = ref<User>()
 export const admin = computed(() => user.value?.role === 'ADMIN')
-export const catalog = ref<Catalog>({ labs: [], devices: [], courses: [], materials: [] })
+export const catalog = ref<Catalog>({
+  periods: [],
+  labs: [],
+  devices: [],
+  courses: [],
+  materials: [],
+})
 export const messages = ref<Message[]>([])
 export const unread = computed(() => messages.value.filter((m) => !m.is_read).length)
 export const resource = reactive({ lab: 0, device: 0 })
@@ -86,18 +99,13 @@ export function addDay(date: string, n: number) {
 export function weekday(date: string) {
   return '周' + '日一二三四五六'[new Date(date).getUTCDay()]
 }
-export const times = [
-  '08:00',
-  '08:50',
-  '10:00',
-  '10:50',
-  '14:00',
-  '14:50',
-  '16:00',
-  '16:50',
-  '19:00',
-  '19:50',
-]
+export const times = computed(() => catalog.value.periods.map((p) => p.start))
+export function finish(slot: number) {
+  return catalog.value.periods[slot - 1]?.end ?? '—'
+}
+export function clockRange(b: { start_slot: number; end_slot: number }) {
+  return (times.value[b.start_slot - 1] ?? '—') + '–' + finish(b.end_slot)
+}
 export function slotText(b: { start_slot: number; end_slot: number }) {
   return '第 ' + b.start_slot + (b.end_slot === b.start_slot ? '' : '–' + b.end_slot) + ' 节'
 }
@@ -162,7 +170,7 @@ export function reset() {
   moving.value = undefined
   resource.lab = 0
   resource.device = 0
-  catalog.value = { labs: [], devices: [], courses: [], materials: [] }
+  catalog.value = { periods: [], labs: [], devices: [], courses: [], materials: [] }
   go('')
 }
 let catalogRequest = 0
@@ -171,6 +179,8 @@ export async function refreshCatalog() {
   const request = ++catalogRequest
   const data = await api<Catalog>('/catalog')
   if (request !== catalogRequest || !id || id !== user.value?.id) return
+  if (data.periods?.length !== 10 || data.periods.some((p) => !p.start || !p.end))
+    throw new ApiError('未能获取北辰校区作息，请确认服务已升级。', 500)
   catalog.value = data
   if (!data.labs.some((r) => r.id === resource.lab)) resource.lab = data.labs[0]?.id ?? 0
   if (!data.devices.some((r) => r.id === resource.device && r.lab_id === resource.lab))
