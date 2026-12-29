@@ -87,8 +87,8 @@ def check_demo():
     return version
 
 
-def choose_slots():
-    """Find 100 distinct open room periods. Never repurpose existing user records."""
+def choose_slots(amount=100):
+    """Find distinct open room periods. Never repurpose existing user records."""
     blocked = set()
     rows = sql(f"""
         SELECT lab_id,day,start_slot,end_slot FROM booking
@@ -109,8 +109,8 @@ def choose_slots():
                 device = 6 * (room - 1) + (offset + slot - 1) % 6 + 1
                 if (room, day, slot) not in blocked:
                     choices.append(dict(lab_id=room, device_id=device, day=day, start_slot=slot, end_slot=slot))
-    require(len(choices) >= 100, "Need at least 100 free future periods in the demo fixture")
-    return choices[:100]
+    require(len(choices) >= amount, f"Need at least {amount} free future periods in the demo fixture")
+    return choices[:amount]
 
 
 class Session:
