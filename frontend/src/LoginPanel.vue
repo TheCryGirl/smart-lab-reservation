@@ -1,18 +1,30 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { FlaskConical, ArrowRight, Eye, EyeOff } from '@lucide/vue'
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  UserRound,
+  LockKeyhole,
+  GraduationCap,
+  Presentation,
+  ShieldCheck,
+  LoaderCircle,
+} from '@lucide/vue'
 import { api, go, report } from './core'
+import LabScene from './LabScene.vue'
 const emit = defineEmits<{ login: [] }>()
 const register = ref(false),
   reveal = ref(false),
   busy = ref(false)
 const form = reactive({ username: '', password: '', name: '', role: 'STUDENT' })
 const demos = [
-  ['学生', 'S001'],
-  ['教师', 'T001'],
-  ['管理员', 'admin'],
+  { role: '学生', id: 'S001', icon: GraduationCap },
+  { role: '教师', id: 'T001', icon: Presentation },
+  { role: '管理员', id: 'admin', icon: ShieldCheck },
 ]
 async function submit() {
+  if (busy.value) return
   busy.value = true
   try {
     await api(
@@ -35,112 +47,118 @@ function change(mode: boolean) {
   form.name = ''
 }
 function fillDemo(id: string) {
+  reveal.value = false
   form.username = id
   form.password = 'Demo@12345'
 }
 </script>
 <template>
-  <div class="entry">
-    <section class="welcome">
-      <div class="brand">
-        <span class="mark"><FlaskConical /></span> 实验室智能预约平台
-      </div>
-      <div class="slogan">
-        <small>LAB RESERVATION&emsp; /&emsp;预约工作台</small>
-        <h1>让每一次实验，<br />都有合适的空间。</h1>
-        <p>探索实验室与设备，按教学节次安排实验。</p>
-      </div>
-      <svg class="lab-art" aria-hidden="true" viewBox="0 0 540 305" fill="none">
-        <g transform="translate(270 154) scale(1 .53) rotate(45)">
-          <path d="M-175 -175H175V175H-175Z" fill="#154846" stroke="#72c7b4" />
-          <path
-            v-for="n in 13"
-            :key="n"
-            :d="'M' + (-175 + n * 25) + ' -175v350M-175 ' + (-175 + n * 25) + 'h350'"
-            stroke="#406a66"
-          />
-          <path
-            v-for="i in [0, 1, 2, 3, 4]"
-            :key="'s' + i"
-            :d="'M' + (-128 + i * 50) + ' -120 h45 v94 h-45z'"
-            :fill="i === 3 ? '#b9ec94' : '#40867c'"
-            stroke="#9bd3be"
-          />
-          <path
-            v-for="i in [0, 1, 2, 3, 4]"
-            :key="'t' + i"
-            :d="'M' + (-128 + i * 50) + ' 30 h45 v94 h-45z'"
-            :fill="i === 1 ? '#a3decd' : '#2c6e68'"
-            stroke="#7fbeb4"
-          />
-        </g>
-        <path d="M350 141V32H222" stroke="#cfed97" stroke-dasharray="3 4" />
-        <circle cx="350" cy="141" r="5" fill="#dffdb7" />
-        <rect x="143" y="16" width="110" height="32" rx="6" fill="#d7f6b9" />
-        <text x="166" y="37" font-size="14" font-weight="700" fill="#1e5146">A301 · 可约</text>
-      </svg>
-    </section>
-    <section class="login">
-      <form class="stack" @submit.prevent="submit">
-        <div>
-          <h1>{{ register ? '师生实名注册' : '欢迎登录' }}</h1>
-          <p>{{ register ? '身份信息须与模拟名册一致' : '请使用学工号或管理员账号登录' }}</p>
+  <main class="auth-view">
+    <div class="auth-brand">
+      <img src="/lab.svg" alt="" width="42" height="42" />智能实验室<span>河北工业大学</span>
+    </div>
+    <div class="auth-body">
+      <section class="auth-intro">
+        <div class="auth-copy">
+          <h1>实验室智能<span>预约平台</span></h1>
+          <p>查找实验室与设备，按教学节次安排实验。</p>
         </div>
-        <div v-if="register" class="row equal">
-          <label
-            >姓名<input v-model.trim="form.name" required maxlength="40" autocomplete="name"
-          /></label>
-          <label
-            >身份<select v-model="form.role">
-              <option value="STUDENT">学生</option>
-              <option value="TEACHER">教师</option>
-            </select></label
-          >
-        </div>
-        <label
-          >{{ register ? '学工号' : '账号'
-          }}<input
-            v-model.trim="form.username"
-            required
-            autocomplete="username"
-            placeholder="请输入账号"
-            maxlength="64"
-        /></label>
-        <label
-          >密码
-          <div class="secret">
-            <input
-              v-model="form.password"
-              :type="reveal ? 'text' : 'password'"
-              required
-              :autocomplete="register ? 'new-password' : 'current-password'"
-              :minlength="register ? 8 : 1"
-              :maxlength="register ? 64 : 128"
-              :placeholder="register ? '8 至 64 位，不超过 72 字节' : '请输入密码'"
-            /><button
+        <div class="auth-art"><LabScene /></div>
+      </section>
+      <section class="auth-card" aria-labelledby="entry-title">
+        <form @submit.prevent="submit">
+          <h2 id="entry-title">{{ register ? '师生实名注册' : '欢迎登录' }}</h2>
+          <p>
+            {{ register ? '请填写与校内模拟名册一致的身份信息' : '请使用学工号或管理员账号登录' }}
+          </p>
+          <fieldset :disabled="busy" class="stack">
+            <div v-if="register" class="row equal">
+              <label
+                >姓名<input
+                  v-model.trim="form.name"
+                  required
+                  maxlength="40"
+                  autocomplete="name"
+                  placeholder="真实姓名"
+              /></label>
+              <label
+                >身份<select v-model="form.role">
+                  <option value="STUDENT">学生</option>
+                  <option value="TEACHER">教师</option>
+                </select></label
+              >
+            </div>
+            <label
+              >{{ register ? '学工号' : '账号' }}
+              <span class="auth-field"
+                ><UserRound /><input
+                  v-model.trim="form.username"
+                  required
+                  autocomplete="username"
+                  :placeholder="register ? '请输入学工号' : '请输入学工号或管理员账号'"
+                  maxlength="64"
+              /></span>
+            </label>
+            <div class="password-area">
+              <label for="account-pass">密码</label>
+              <div class="auth-field">
+                <LockKeyhole />
+                <input
+                  id="account-pass"
+                  v-model="form.password"
+                  :type="reveal ? 'text' : 'password'"
+                  required
+                  :autocomplete="register ? 'new-password' : 'current-password'"
+                  :minlength="register ? 8 : 1"
+                  :maxlength="register ? 64 : 128"
+                  :placeholder="register ? '8 至 64 位，不超过 72 字节' : '请输入密码'"
+                />
+                <button
+                  type="button"
+                  class="icon"
+                  :aria-label="reveal ? '隐藏密码' : '显示密码'"
+                  @click="reveal = !reveal"
+                >
+                  <component :is="reveal ? EyeOff : Eye" />
+                </button>
+              </div>
+            </div>
+            <button class="primary big auth-submit" :aria-busy="busy">
+              <LoaderCircle v-if="busy" class="spin" />{{
+                busy ? '正在处理…' : register ? '注册并登录' : '登录'
+              }}<ArrowRight v-if="!busy" />
+            </button>
+          </fieldset>
+          <div class="auth-switch">
+            <span>{{ register ? '已有账号？' : '还没有账号？' }}</span><button
+              class="link"
               type="button"
-              class="icon"
-              :aria-label="reveal ? '隐藏密码' : '显示密码'"
-              @click="reveal = !reveal"
+              :disabled="busy"
+              @click="change(!register)"
             >
-              <component :is="reveal ? EyeOff : Eye" />
-            </button></div
-        ></label>
-        <button class="primary big" :disabled="busy">
-          {{ register ? '注册并登录' : '登录' }}<ArrowRight />
-        </button>
-        <button type="button" class="link" @click="change(!register)">
-          {{ register ? '已有账号，返回登录' : '还没有账号？师生实名注册' }}
-        </button>
-        <section v-if="!register" class="demo">
-          <small>本地演示 · 选择身份填入示例账号</small>
-          <div class="row equal">
-            <button v-for="[role, id] in demos" :key="id" type="button" @click="fillDemo(id)">
-              {{ role }}
+              {{ register ? '返回登录' : '师生实名注册' }}
             </button>
           </div>
-        </section>
-      </form>
-    </section>
-  </div>
+          <section v-if="!register" class="demo-roles">
+            <div>选择演示身份</div>
+            <div class="row equal">
+              <button
+                v-for="item in demos"
+                :key="item.id"
+                type="button"
+                :disabled="busy"
+                :class="{ active: form.username === item.id }"
+                :aria-label="item.role"
+                :title="'填入' + item.role + '演示账号'"
+                @click="fillDemo(item.id)"
+              >
+                <component :is="item.icon" />{{ item.role }}
+              </button>
+            </div>
+          </section>
+        </form>
+      </section>
+    </div>
+  </main>
 </template>
+<style scoped src="./login.css"></style>

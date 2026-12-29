@@ -1,0 +1,709 @@
+/* 北辰校区周表。所有时段均来自同一份校区作息。 */
+.planner {
+  container-type: inline-size;
+  --slot-height: clamp(29px, calc(9.5vh - 50px), 54px);
+  --spacing: 6px;
+}
+.planner .toolbar {
+  display: grid;
+  grid-template-columns: minmax(148px, 1.2fr) minmax(132px, 1fr) minmax(148px, 0.72fr) auto auto;
+  gap: 16px;
+  align-items: end;
+  padding: 18px 22px;
+}
+.planner .toolbar select,
+.planner .toolbar input {
+  width: 100%;
+  max-width: 100%;
+  height: 40px;
+  padding: 6px 11px;
+  text-overflow: ellipsis;
+}
+.row.compact.calendar-nav {
+  gap: 1px;
+}
+.calendar-nav button {
+  height: 40px;
+  border-radius: 0;
+  padding-inline: 10px;
+}
+.calendar-nav .icon:not(:last-child) {
+  border: 1px solid #d9dfeb;
+  color: #506185;
+}
+.calendar-nav .icon:first-child {
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+  margin-right: -1px;
+}
+.calendar-nav .icon:nth-child(3) {
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+  margin-left: -1px;
+}
+.calendar-nav .icon:last-child {
+  border-radius: 8px;
+  color: var(--dim);
+  margin-left: 7px;
+}
+.view-mode {
+  background: #f2f4fa;
+  border-radius: 10px;
+  padding: 4px;
+  gap: 3px;
+}
+.view-mode button {
+  height: 32px;
+  min-height: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--dim);
+  padding: 0 11px;
+  gap: 5px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+.view-mode button[aria-pressed='true'] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 2px 5px #23398014;
+  font-weight: 600;
+}
+.view-mode svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.planner > .info {
+  margin: 12px 18px 0;
+}
+.time-grid {
+  padding: 0 16px 12px;
+}
+table.week {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: var(--spacing) 5px;
+  font-size: 13px;
+}
+.week th,
+.week td {
+  text-align: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.week tr:hover {
+  background: none;
+}
+.week th:first-child {
+  width: 134px;
+  text-align: left;
+  padding-left: 3px;
+}
+.week thead th {
+  height: 46px;
+}
+.week thead th:first-child {
+  padding-left: 6px;
+  color: var(--dim);
+}
+.week thead th:first-child span {
+  font-size: 12px;
+  margin-left: 9px;
+  font-weight: 400;
+  color: #7987a0;
+}
+.week thead strong {
+  font-size: 14px;
+  color: #34415f;
+  font-weight: 600;
+}
+.week small {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 12px;
+}
+.week thead small {
+  font-size: 13px;
+}
+.week .now strong,
+.week .now small {
+  color: var(--accent);
+}
+.week .now strong {
+  border-radius: 6px;
+  background: var(--soft);
+  font-size: 13px;
+  padding: 3px 7px;
+}
+.period-num {
+  display: inline-block;
+  text-align: center;
+  width: 22px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #3d4d6c;
+}
+.week tbody th small {
+  font-size: 12px;
+  font-family: Inter, 'Segoe UI', Arial, sans-serif;
+  color: #6b7892;
+  letter-spacing: 0.012em;
+}
+.week tbody tr:is(:nth-child(5), :nth-child(9)) > * {
+  padding-top: 5px;
+}
+.week td button,
+.slot-loading {
+  --slot-bg: #f1f3f8;
+  --slot-fg: #65728a;
+  background: var(--slot-bg);
+  color: var(--slot-fg);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  min-height: var(--slot-height);
+  font-size: 13px;
+  line-height: 1.4;
+  transition:
+    box-shadow 0.14s,
+    background-color 0.14s;
+}
+.week .period-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.period-label svg.lucide {
+  height: 15px;
+  width: 15px;
+  stroke-width: 2.5;
+}
+.week td button.FREE {
+  --slot-fg: #117259;
+  --slot-bg: #e1f7ef;
+}
+.week td button.COURSE {
+  --slot-fg: #4954bf;
+  --slot-bg: #e9edff;
+}
+.week td button.BOOKED {
+  --slot-fg: #a36015;
+  --slot-bg: #fff1db;
+}
+.week td button.DISABLED {
+  --slot-fg: #b14855;
+  --slot-bg: #fee9ed;
+}
+.week td button.PAST {
+  --slot-fg: #8590a6;
+  --slot-bg: #f5f6fa;
+}
+.week td button.own {
+  outline: 1px dashed currentColor;
+  outline-offset: -2px;
+}
+.week td button.preview {
+  --slot-fg: var(--accent);
+  --slot-bg: #eeefff;
+  border-color: #8d96ed;
+}
+.week td button.picked {
+  --slot-fg: white;
+  --slot-bg: #5059df;
+  box-shadow: inset 0 -1px 1px #23289433;
+  font-weight: 600;
+  border-color: transparent;
+  outline-style: none;
+}
+.week td button:focus-visible {
+  outline: 2px solid #3649c8;
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .week td button:hover:not(:disabled) {
+    background: var(--slot-bg);
+    color: var(--slot-fg);
+    border-color: currentColor;
+  }
+  .week td button.FREE:not(.picked, .preview):hover {
+    background: #ccf1e4;
+  }
+}
+.pickbar {
+  padding: 15px 22px;
+  border-top: 1px solid var(--line);
+  background: #fcfdff;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.pickbar.selection {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  box-shadow: 0 -5px 12px #21326808;
+  z-index: 4;
+}
+.calendar-tile {
+  height: 42px;
+  width: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #ebefff;
+  border-radius: 11px;
+  color: var(--accent);
+}
+.calendar-tile svg.lucide {
+  height: 22px;
+  width: 22px;
+}
+.pick-info strong {
+  font-size: 15px;
+  display: block;
+  line-height: 1.55;
+}
+.pick-info strong span {
+  margin-left: 6px;
+  color: var(--accent);
+}
+.pick-info small {
+  font-size: 12px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.pick-actions .primary {
+  min-width: 116px;
+  min-height: 41px;
+}
+.planner-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.planner-note span span {
+  margin-left: 14px;
+}
+.planner-note .lucide {
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+}
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  padding: 18px 22px 0;
+}
+.day-strip button {
+  flex-direction: column;
+  font-size: 13px;
+  padding: 10px 0;
+  gap: 4px;
+  color: #516182;
+  background: #f6f8fd;
+  border: 1px solid transparent;
+}
+.day-strip button.today {
+  color: var(--accent);
+  background: #eef0ff;
+}
+.day-strip button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.day-strip button[aria-pressed='true']:hover {
+  background: #434cc6;
+  color: white;
+}
+.day-strip strong {
+  font-size: 15px;
+}
+.day-name {
+  padding: 15px 22px 10px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.day-name > span:last-child {
+  color: var(--green);
+}
+table.day-mode {
+  display: block;
+  padding: 0 6px 6px;
+}
+.day-mode tbody {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.day-mode tr,
+.day-mode td {
+  display: block;
+}
+.day-mode tbody tr:is(:nth-child(5), :nth-child(9)) > * {
+  padding-top: 0;
+}
+.day-mode td button,
+.day-mode .slot-loading {
+  justify-content: space-between;
+  padding: 8px 15px;
+  min-height: 58px;
+  border-radius: 10px;
+}
+.period-times {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  font-weight: 600;
+}
+.period-times small {
+  margin: 0;
+  color: inherit;
+  font-weight: 400;
+  font-size: 13px;
+}
+.day-mode .period-label {
+  font-weight: 600;
+}
+@media (min-width: 761px) and (max-width: 1190px) {
+  .planner .toolbar {
+    gap: 10px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 150px auto auto;
+    padding: 15px;
+  }
+  .view-mode button {
+    padding-inline: 9px;
+  }
+  .view-mode button span {
+    display: none;
+  }
+  .calendar-nav button {
+    padding-inline: 7px;
+  }
+  .calendar-nav .icon:last-child {
+    margin-left: 2px;
+  }
+  .planner {
+    --spacing: 4px;
+  }
+  .time-grid {
+    padding-inline: 11px;
+  }
+  .week th:first-child {
+    width: 124px;
+    padding-left: 0;
+  }
+  .week small {
+    margin-left: 5px;
+  }
+  .week thead small {
+    font-size: 12px;
+  }
+  .week thead strong {
+    font-size: 13px;
+  }
+  .week .now strong {
+    padding-inline: 4px;
+  }
+  .pickbar {
+    padding-inline: 15px;
+  }
+}
+@media (min-width: 761px) and (max-height: 865px) {
+  .screen-week {
+    padding-block: 16px 12px;
+  }
+  .planner-title {
+    margin-bottom: 13px;
+  }
+  .planner-title h1 {
+    font-size: 24px;
+  }
+  .planner-title p {
+    margin-top: 3px;
+  }
+  .planner .toolbar {
+    padding-block: 12px;
+  }
+  .planner .toolbar label {
+    gap: 4px;
+  }
+  .week thead th {
+    height: 36px;
+  }
+  .time-grid {
+    padding-bottom: 8px;
+  }
+  table.week {
+    border-spacing: var(--spacing) 4px;
+  }
+  .pickbar {
+    padding-block: 11px;
+  }
+  .planner-note {
+    margin: 10px 0 0;
+  }
+}
+@media (max-width: 760px) {
+  .planner-title {
+    gap: 10px;
+  }
+  .planner-title p:not(.moving-info) {
+    display: none;
+  }
+  .moving-info {
+    font-size: 13px;
+  }
+  .planner-title .planner-actions {
+    gap: 7px;
+    margin-left: auto;
+  }
+  .planner-title button {
+    font-size: 13px;
+    padding: 7px 9px;
+    gap: 4px;
+  }
+  .planner-title .lucide {
+    width: 15px;
+    height: 15px;
+  }
+  .planner .toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px;
+    gap: 10px 12px;
+  }
+  .planner .toolbar label {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .planner .toolbar select,
+  .planner .toolbar input {
+    padding: 4px 6px;
+    min-height: 38px;
+    height: 38px;
+    font-size: 13px;
+  }
+  .planner .toolbar .calendar-nav {
+    grid-column: 2;
+    align-self: end;
+    margin: 0;
+    justify-content: space-between;
+    min-height: 38px;
+  }
+  .calendar-nav button,
+  .calendar-nav button.icon {
+    height: 38px;
+    min-width: 31px;
+    padding-inline: 5px;
+    font-size: 13px;
+    flex: 1;
+    border: 1px solid var(--line);
+  }
+  .calendar-nav button:not(.icon) {
+    flex: 1.8;
+  }
+  .calendar-nav .icon:last-child {
+    margin-left: 5px;
+  }
+  .day-strip {
+    gap: 4px;
+    padding: 13px 13px 0;
+  }
+  .day-strip button {
+    font-size: 12px;
+    padding: 7px 0;
+    gap: 2px;
+    border-radius: 7px;
+  }
+  .day-strip strong {
+    font-size: 12px;
+    letter-spacing: -0.035em;
+  }
+  .day-name {
+    font-size: 12px;
+    padding: 12px 15px 8px;
+  }
+  .time-grid {
+    padding: 0 13px 14px;
+  }
+  table.day-mode {
+    padding: 0;
+  }
+  .day-mode tbody {
+    gap: 7px;
+  }
+  .day-mode td button,
+  .day-mode .slot-loading {
+    padding: 8px 11px;
+    min-height: 59px;
+  }
+  .period-times {
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
+    font-size: 13px;
+  }
+  .period-times small {
+    font-size: 12px;
+  }
+  .day-mode .period-label {
+    font-size: 12px;
+  }
+  .pickbar {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .pick-info {
+    gap: 8px;
+  }
+  .pick-info strong {
+    font-size: 14px;
+  }
+  .calendar-tile {
+    display: none;
+  }
+  .pickbar.selection {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .pick-actions {
+    gap: 8px;
+  }
+  .pick-actions .primary {
+    min-width: 90px;
+  }
+  .pickbar.selection .pick-actions,
+  .pick-actions:has(select) {
+    width: 100%;
+  }
+  .pick-actions button.primary {
+    flex: 1;
+    font-size: 13px;
+    padding: 6px 10px;
+    min-height: 39px;
+  }
+  .pick-actions select {
+    font-size: 13px;
+    padding: 6px;
+  }
+  .planner-note {
+    font-size: 12px;
+  }
+  .planner-note span span {
+    display: block;
+    margin: 3px 0 0;
+  }
+  .planner > .info,
+  .planner > .warning {
+    margin: 10px 13px 0;
+    font-size: 13px;
+    padding: 10px;
+  }
+}
+@media (max-width: 375px) {
+  .planner .toolbar {
+    padding: 10px;
+    gap: 8px;
+  }
+  .day-strip,
+  .time-grid {
+    padding-inline: 9px;
+  }
+  .day-strip {
+    gap: 2px;
+  }
+  .day-mode td button {
+    padding-inline: 7px;
+  }
+  .period-label svg.lucide {
+    display: none;
+  }
+  .planner-title h1 {
+    font-size: 19px;
+  }
+  .planner-title button {
+    padding-inline: 8px;
+  }
+  .planner-title button .lucide {
+    display: none;
+  }
+  .calendar-nav button.icon {
+    min-width: 27px;
+    padding-inline: 0;
+  }
+  .pick-actions {
+    gap: 4px;
+  }
+  .pickbar {
+    padding-inline: 10px;
+  }
+  .pick-info strong {
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 761px) {
+  article.screen-week {
+    padding-bottom: 10px;
+  }
+  .planner-note {
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 760px) {
+  .planner-title {
+    margin-bottom: 13px;
+  }
+  .app-bar + .screen-week {
+    padding-bottom: 14px;
+  }
+}
+
+/* Preserve field names on tablet-sized workspaces, even when the sidebar is expanded. */
+@media (min-width: 761px) {
+  @container (max-width:790px) {
+    .planner .toolbar {
+      grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr) 136px auto auto;
+      gap: 7px;
+      padding-inline: 12px;
+    }
+    .planner .toolbar select,
+    .planner .toolbar input {
+      font-size: 13px;
+      padding-inline: 5px;
+    }
+    .planner .calendar-nav button {
+      padding-inline: 6px;
+      font-size: 13px;
+    }
+    .planner .calendar-nav button.icon {
+      min-width: 29px;
+      padding-inline: 3px;
+    }
+    .planner .view-mode button {
+      padding-inline: 6px;
+    }
+    .week thead th:not(:first-child) {
+      height: 43px;
+      line-height: 1.45;
+    }
+    .week thead th:not(:first-child) small {
+      display: block;
+      margin: 1px 0 0;
+    }
+    .week thead .now strong {
+      padding: 1px 5px;
+    }
+    .week th:first-child {
+      width: 111px;
+    }
+    .week tbody th small {
+      margin-left: 2px;
+    }
+  }
+}
