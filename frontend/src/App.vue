@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   FlaskConical,
   CalendarDays,
   LibraryBig,
   CalendarCheck2,
   Mail,
+  Users,
+  Sheet,
+  ChartNoAxesCombined,
   LogOut,
   ChevronRight,
   Menu,
@@ -37,6 +40,9 @@ import LoginPanel from './LoginPanel.vue'
 import Planner from './Planner.vue'
 import Directory from './Directory.vue'
 import Personal from './Personal.vue'
+import People from './People.vue'
+import Imports from './Imports.vue'
+const Reports = defineAsyncComponent(() => import('./Reports.vue'))
 
 const ready = ref(false),
   sidebar = ref(false),
@@ -44,8 +50,11 @@ const ready = ref(false),
 const nav = computed(() =>
   admin.value
     ? [
+        { id: 'reports', label: '统计与明细', icon: ChartNoAxesCombined },
         { id: 'week', label: '开放管理', icon: CalendarDays },
+        { id: 'imports', label: '课表导入', icon: Sheet },
         { id: 'catalog', label: '资源管理', icon: LibraryBig },
+        { id: 'users', label: '师生权限', icon: Users },
       ]
     : [
         { id: 'week', label: '预约周表', icon: CalendarDays },
@@ -158,6 +167,9 @@ onUnmounted(() => window.clearInterval(timer))
           :key="page.id"
           :mail="page.id === 'messages'"
         />
+        <People v-if="page.id === 'users'" />
+        <Imports v-if="page.id === 'imports'" />
+        <Reports v-if="page.id === 'reports'" />
       </article>
     </main>
   </div>

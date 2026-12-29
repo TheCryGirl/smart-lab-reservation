@@ -1,0 +1,61 @@
+{
+  "command": "eslint src --max-warnings 0",
+  "version": "v10.17.0",
+  "files": [
+    {
+      "file": "App.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "Directory.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "Imports.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "LoginPanel.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "Modal.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "People.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "Personal.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "Planner.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "Reports.vue",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "core.ts",
+      "errors": 0,
+      "warnings": 0
+    },
+    {
+      "file": "main.ts",
+      "errors": 0,
+      "warnings": 0
+    }
+  ]
+}

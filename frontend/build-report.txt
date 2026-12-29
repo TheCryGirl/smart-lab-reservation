@@ -1,0 +1,20 @@
+
+> lab-reservation-web@1.0.0 build
+> npm run check && vite build
+
+
+> lab-reservation-web@1.0.0 check
+> vue-tsc --noEmit
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 2831 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                           0.46 kB │ gzip:   0.33 kB
+dist/assets/index-CQCmoxyO.css           14.29 kB │ gzip:   4.50 kB
+dist/assets/Reports-DH6N_6B3.js          11.25 kB │ gzip:   4.74 kB
+dist/assets/index-BsGwWYw0.js           126.04 kB │ gzip:  47.83 kB
+dist/assets/chart-renderer-B7HLhtg-.js  183.20 kB │ gzip:  62.06 kB
+dist/assets/chart-core-CGqUwv_C.js      321.53 kB │ gzip: 111.04 kB
+✓ built in 3.69s
