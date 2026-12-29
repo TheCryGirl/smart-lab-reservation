@@ -1,6 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import { Printer, ChartLine, TableProperties, ArrowUpRight } from '@lucide/vue'
+import {
+  Printer,
+  ChartLine,
+  TableProperties,
+  ArrowUpRight,
+  ChartPie,
+  CalendarClock,
+  CalendarCheck2,
+  LockKeyhole,
+  Search,
+  RotateCcw,
+  MousePointerClick,
+  ClipboardList,
+} from '@lucide/vue'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
@@ -16,6 +29,7 @@ import {
   deviceName,
   statuses,
   slotText,
+  clockRange,
   type Booking,
   go,
 } from './core'
@@ -80,38 +94,49 @@ function draw() {
   const trend = stats.value.trend
   chart.setOption({
     animation: false,
+    color: ['#505bdf'],
+    textStyle: { fontFamily: 'Segoe UI, Microsoft YaHei UI, sans-serif' },
+
     tooltip: {
       trigger: 'axis',
+      confine: true,
+      backgroundColor: '#202944',
+      textStyle: { color: '#fff', fontSize: 12 },
+      borderWidth: 0,
+      axisPointer: { lineStyle: { color: '#9aa8ed', type: 'dashed' } },
       renderMode: 'richText',
       valueFormatter: (value: number | null) => percent(value),
     },
-    grid: { left: 50, right: 24, bottom: 28, top: 14 },
+    grid: { left: 48, right: 15, bottom: 29, top: 22 },
     xAxis: {
       type: 'category',
       data: trend.map((t) => t.label),
       axisTick: { show: false },
-      axisLabel: { formatter: (s: string) => s.slice(5), color: '#6b747b' },
-      axisLine: { lineStyle: { color: '#deebe6' } },
+      axisLabel: { formatter: (s: string) => s.slice(5), color: '#72819e' },
+      axisLine: { lineStyle: { color: '#e6ebf6' } },
     },
     yAxis: {
       type: 'value',
       min: 0,
       max: Math.max(5, ...trend.map((t) => Math.ceil((t.rate || 0) / 5) * 5)),
-      axisLabel: { formatter: '{value}%', color: '#6b747b' },
-      splitLine: { lineStyle: { color: '#e8eeed' } },
+      axisLabel: { formatter: '{value}%', color: '#72819e' },
+      splitLine: { lineStyle: { color: '#e8ecf5', type: 'dashed' } },
     },
     series: [
       {
         type: 'line',
         name: '利用率',
         data: trend.map((t) => t.rate),
-        symbolSize: 8,
-        lineStyle: { width: 3 },
-        itemStyle: { color: '#0c7768' },
+        symbol: 'circle',
+        symbolSize: trend.length > 21 ? 5 : 8,
+        showAllSymbol: true,
+        emphasis: { scale: 1.5, focus: 'series' },
+        lineStyle: { width: 3, color: '#515cdd' },
+        itemStyle: { color: '#fff', borderWidth: 2.5, borderColor: '#515cdd' },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: '#96dec9' },
-            { offset: 1, color: '#effbf5' },
+            { offset: 0, color: '#bbc6ff' },
+            { offset: 1, color: 'rgba(229,234,255,0.11)' },
           ]),
         },
       },
@@ -232,10 +257,10 @@ function resetDevice() {
 }
 </script>
 <template>
-  <div class="row spread title wrap">
+  <div class="row spread title wrap reports-title">
     <div>
       <h1>{{ detail ? '预约明细' : '资源利用率' }}</h1>
-      <p>按预约节次统计，不代表实际到场。取消记录仅在明细中展示。</p>
+      <p>按预约节次统计，实际到场情况另计。取消记录见明细。</p>
       <p v-if="!detail && from && from < addDay(today(), -27)" class="warning" role="status">
         所选日期超出默认开放记录范围。早于 {{ addDay(today(), -27) }} 的日期仅计手动开放的节次，
         历史预约请查阅预约明细。
@@ -247,7 +272,7 @@ function resetDevice() {
       <button :disabled="busy || failed" @click="print"><Printer />打印</button>
     </div>
   </div>
-  <section class="panel pad stack no-print">
+  <section class="panel pad stack no-print stats-form">
     <div class="row tabs">
       <button :class="{ active: !detail }" @click="switchView(false)">
         <ChartLine />利用率分析</button
@@ -255,7 +280,7 @@ function resetDevice() {
         <TableProperties />预约明细
       </button>
     </div>
-    <div class="row wrap controls">
+    <div class="row wrap controls" :class="{ extended: detail || mode === 'DEVICE' }">
       <label>开始日期<input v-model="from" type="date" required /></label>
       <label>结束日期<input v-model="to" type="date" required /></label>
       <label
@@ -288,8 +313,10 @@ function resetDevice() {
           <option v-for="(v, k) of statuses" :key="k" :value="k">{{ v }}</option>
         </select></label
       >
-      <button @click="reset">重置</button>
-      <button class="primary" @click="load">查询</button>
+      <div class="row stats-actions">
+        <button @click="reset"><RotateCcw />重置</button>
+        <button class="primary" :disabled="busy" @click="load"><Search />查询</button>
+      </div>
     </div>
     <label v-if="detail && device" class="check"
       ><input v-model="locked" type="checkbox" />同时列出整室预约</label
@@ -306,10 +333,11 @@ function resetDevice() {
       {{ detail ? (status ? statuses[status] : '全部状态') + ' · 第 ' + page + ' 页' : '' }}
     </p>
     <template v-if="!detail">
-      <div class="metrics">
+      <div class="metrics" :class="{ extra: mode === 'DEVICE' }">
         <section class="panel">
+          <div class="tile-icon"><ChartPie /></div>
           <small>{{ title }}利用率</small
-          ><b>{{
+          ><b :class="{ undefined: !total.available }">{{
             percent(
               total.available
                 ? Math.round((10000 * (total.direct + total.locked)) / total.available) / 100
@@ -318,21 +346,34 @@ function resetDevice() {
           }}</b>
         </section>
         <section class="panel">
+          <div class="tile-icon"><CalendarClock /></div>
           <small>可约节次</small><b>{{ total.available }}</b>
         </section>
         <section class="panel">
+          <div class="tile-icon"><CalendarCheck2 /></div>
           <small>直接预约节次</small><b>{{ total.direct }}</b>
         </section>
         <section v-if="mode === 'DEVICE'" class="panel">
+          <div class="tile-icon"><LockKeyhole /></div>
           <small>整室锁定节次</small><b>{{ total.locked }}</b>
         </section>
       </div>
-      <div class="panel top pad">
-        <h2>利用率趋势</h2>
-        <p>按日汇总 · 单位 %</p>
-        <div ref="plot" class="chart"></div>
+      <div class="panel top pad chart-panel">
+        <div class="row spread wrap">
+          <h2 class="row trend-heading">利用率趋势<small>按日汇总</small></h2>
+          <small class="row compact no-print"><MousePointerClick />点击数据点查看当天明细</small>
+        </div>
+        <div
+          ref="plot"
+          class="chart"
+          role="img"
+          :aria-label="title + '每日利用率趋势，可切换下方每日数据查看详情'"
+        ></div>
+        <div class="no-trend" v-if="!busy && !stats.trend.some((t) => t.rate != null)">
+          所选日期内没有可统计的节次
+        </div>
       </div>
-      <section class="panel top">
+      <section class="panel top rank-panel">
         <div class="row spread wrap pad">
           <h2>{{ byDay ? '每日数据' : title + '排名' }}</h2>
           <div class="row no-print">
@@ -356,11 +397,16 @@ function resetDevice() {
             <tbody>
               <tr v-for="r in byDay ? stats.trend : ranked" :key="r.label">
                 <td>{{ r.label }}</td>
-                <td>{{ r.direct }}</td>
-                <td>{{ r.locked }}</td>
-                <td>{{ r.direct + r.locked }} / {{ r.available }}</td>
+                <td data-label="直接预约">{{ r.direct }}</td>
+                <td data-label="整室锁定">{{ r.locked }}</td>
+                <td data-label="占用 / 可约">{{ r.direct + r.locked }} / {{ r.available }}</td>
                 <td>
-                  <strong>{{ percent(r.rate) }}</strong>
+                  <div class="rate-cell">
+                    <span v-if="r.rate !== null" class="rate-bar" aria-hidden="true"
+                      ><i :style="{ width: Math.max(0, Math.min(100, r.rate)) + '%' }"></i
+                    ></span>
+                    <strong>{{ percent(r.rate) }}</strong>
+                  </div>
                 </td>
                 <td class="no-print">
                   <button class="link" @click="drill(r, byDay)">明细<ArrowUpRight /></button>
@@ -374,7 +420,7 @@ function resetDevice() {
         可约节次扣除课程占用、停用和未开放时段。整室锁定仅计入可用设备。可约节次为 0 时不计算比率。
       </p>
     </template>
-    <section v-else class="panel">
+    <section v-else class="panel details-table">
       <div class="scroll">
         <table>
           <thead>
@@ -396,7 +442,7 @@ function resetDevice() {
                 {{ labName(r.lab_id) }}<small>{{ deviceName(r.device_id) }}</small>
               </td>
               <td>
-                {{ r.day }}<small>{{ slotText(r) }}</small>
+                {{ r.day }}<small>{{ slotText(r) }} · {{ clockRange(r) }}</small>
               </td>
               <td>
                 <span :class="['tag', r.status]">{{ statuses[r.status] }}</span>
@@ -405,7 +451,7 @@ function resetDevice() {
           </tbody>
         </table>
       </div>
-      <div v-if="!data.total" class="empty">暂无符合条件的预约</div>
+      <div v-if="!data.total" class="empty empty-stack"><ClipboardList />暂无符合条件的预约</div>
       <div class="pager row end wrap">
         共 {{ data.total }} 条&emsp;{{ page }} / {{ Math.ceil(data.total / 20) || 1 }}
         <button class="no-print" :disabled="page <= 1 || busy" @click="turn(page - 1)">

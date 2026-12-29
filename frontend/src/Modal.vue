@@ -12,7 +12,7 @@ onMounted(() => {
 </script>
 <template>
   <dialog ref="dialog" :class="{ wide }" :aria-label="title" @cancel.prevent="emit('close')">
-    <div class="row spread">
+    <div class="row spread modal-title">
       <h2>{{ title }}</h2>
       <button class="icon" aria-label="关闭" @click="emit('close')"><X /></button>
     </div>

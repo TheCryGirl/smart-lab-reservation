@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, report, toast, roles, type User } from './core'
+import { Search, RotateCcw, UserRoundSearch, Check, Eye } from '@lucide/vue'
 import Modal from './Modal.vue'
 const records = ref<User[]>([]),
   edit = ref<User>()
@@ -53,9 +54,12 @@ function resetFilters() {
     <h1>师生权限</h1>
     <p>管理师生资料与预约资格。姓名和身份变更须通过名册校验。</p>
   </div>
-  <section class="panel">
+  <section class="panel people">
     <div class="toolbar">
-      <label>学工号或姓名<input v-model.trim="term" type="search" placeholder="查找师生" /></label>
+      <label
+        >学工号或姓名<span class="search-box"
+          ><Search /><input v-model.trim="term" type="search" placeholder="查找师生" /></span
+      ></label>
       <label
         >身份<select v-model="role">
           <option value="">全部身份</option>
@@ -63,9 +67,12 @@ function resetFilters() {
           <option value="TEACHER">教师</option>
         </select></label
       >
-      <button @click="resetFilters">重置</button>
+      <button @click="resetFilters"><RotateCcw />重置</button>
     </div>
-    <div class="scroll">
+    <div class="empty empty-stack" v-if="!matches.length">
+      <UserRoundSearch />没有符合条件的师生
+    </div>
+    <div v-else class="scroll">
       <table>
         <thead>
           <tr>
@@ -80,14 +87,28 @@ function resetFilters() {
         <tbody>
           <tr v-for="r in matches.slice((page - 1) * 12, page * 12)" :key="r.id">
             <td>{{ r.username }}</td>
-            <td>{{ r.name }}</td>
+            <td>
+              <div class="row name-badge">
+                <span
+                  class="avatar"
+                  :class="{ teacher: r.role === 'TEACHER' }"
+                  aria-hidden="true"
+                  >{{ r.name?.[0] }}</span>{{ r.name }}
+              </div>
+            </td>
             <td>{{ roles[r.role] }}</td>
             <td>
               <span :class="['tag', r.enabled ? 'ACTIVE' : 'CANCELLED']">{{
                 r.enabled ? '启用' : '停用'
               }}</span>
             </td>
-            <td>{{ r.can_book ? '可预约' : '仅浏览' }}</td>
+            <td>
+              <span class="access" :class="{ 'read-only': !r.can_book }"
+                ><component :is="r.can_book ? Check : Eye" />{{
+                  r.can_book ? '可预约' : '仅浏览'
+                }}</span
+              >
+            </td>
             <td>
               <button
                 class="link"
