@@ -1,0 +1,14 @@
+{
+  "stage": "initial",
+  "at": "2026-12-22T15:36:53.920Z",
+  "errors": [],
+  "searchHit": true,
+  "fullText": false,
+  "disableWarning": false,
+  "warningAfterReload": true,
+  "restoredPermission": false,
+  "beforeLogoutToast": "该节次已经开始",
+  "immediateClear": true,
+  "logoutMs": 145,
+  "pass": false
+}

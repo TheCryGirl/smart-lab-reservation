@@ -1,0 +1,38 @@
+{
+  "screens": [
+    "01-login",
+    "02-week",
+    "week-small",
+    "03-search",
+    "04-orders",
+    "05-mails",
+    "06-confirm",
+    "07-report",
+    "08-users",
+    "09-import",
+    "10-teacher"
+  ],
+  "errors": [],
+  "widths": [
+    {
+      "width": 1366,
+      "body": 1366,
+      "cells": 70
+    },
+    {
+      "width": 1024,
+      "body": 1024,
+      "cells": 70
+    },
+    {
+      "width": 390,
+      "body": 390,
+      "cells": 70
+    }
+  ],
+  "created": "2026-12-22T14:29:12.501Z",
+  "booking": 9,
+  "cancelled": true,
+  "clearOnLogout": true,
+  "passed": true
+}
