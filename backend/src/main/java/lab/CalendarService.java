@@ -1,6 +1,7 @@
 package lab;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -48,8 +49,12 @@ public class CalendarService {
     }
 
     static Cell decide(List<Entry> entries,LocalDate day,int slot,long device,long exclude) {
-        if(Slots.passed(day,slot)) return new Cell(day,slot,"PAST","该节次已经开始");
-        boolean open=Slots.visible(day);
+        return decideAt(entries, day, slot, device, exclude, LocalDateTime.now());
+    }
+
+    static Cell decideAt(List<Entry> entries, LocalDate day, int slot, long device, long exclude, LocalDateTime now) {
+        if(Slots.passed(day,slot,now)) return new Cell(day,slot,"PAST","该节次已经开始");
+        boolean open=Slots.visible(day, now.toLocalDate());
         boolean disabled=false;
         for(Entry e:entries) {
             if(!day.equals(e.day) || slot<e.first || slot>e.last) continue;
