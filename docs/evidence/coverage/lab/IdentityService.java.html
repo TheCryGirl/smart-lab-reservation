@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>IdentityService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">IdentityService.java</span></div><h1>IdentityService.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class IdentityService {
+<span class="fc" id="L13">    public record Credentials(String username, String password) { }</span>
+<span class="fc" id="L14">    public record Registration(String username, String name, String role, String password) { }</span>
+<span class="fc" id="L15">    public record Change(String name, String role, Boolean enabled, Boolean can_book) { }</span>
+
+    private final JdbcTemplate db;
+    private final Roster roster;
+<span class="fc" id="L19">    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();</span>
+<span class="fc" id="L20">    private final String dummy = encoder.encode(&quot;invalid-user&quot;);</span>
+
+<span class="fc" id="L22">    public IdentityService(JdbcTemplate db, Roster roster) {</span>
+<span class="fc" id="L23">        this.db = db;</span>
+<span class="fc" id="L24">        this.roster = roster;</span>
+<span class="fc" id="L25">    }</span>
+
+    static String text(String value) {
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">        return value == null ? &quot;&quot; : value.strip();</span>
+    }
+
+    static boolean validPassword(String value) {
+<span class="fc bfc" id="L32" title="All 6 branches covered.">        return value != null &amp;&amp; !value.isBlank() &amp;&amp; value.codePointCount(0, value.length()) &gt;= 8</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">                &amp;&amp; value.codePointCount(0, value.length()) &lt;= 64</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">                &amp;&amp; value.getBytes(StandardCharsets.UTF_8).length &lt;= 72;</span>
+    }
+
+    @Transactional
+    public Auth.User register(Registration data) {
+<span class="fc" id="L39">        String code = text(data.username());</span>
+<span class="fc" id="L40">        String name = text(data.name());</span>
+<span class="fc" id="L41">        String role = text(data.role());</span>
+<span class="fc" id="L42">        roster.check(code, name, role);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (!validPassword(data.password())) {</span>
+<span class="fc" id="L44">            throw new Problem(400, &quot;密码需为 8 至 64 个字符，UTF-8 长度不能超过 72 字节&quot;);</span>
+        }
+        try {
+<span class="fc" id="L47">            db.update(&quot;INSERT INTO account(username,name,role,password_hash) VALUES (?,?,?,?)&quot;,</span>
+<span class="fc" id="L48">                    code, name, role, encoder.encode(data.password()));</span>
+<span class="fc" id="L49">        } catch (DuplicateKeyException duplicate) {</span>
+<span class="fc" id="L50">            throw new Problem(409, &quot;该学工号已注册&quot;);</span>
+<span class="fc" id="L51">        }</span>
+<span class="fc" id="L52">        return db.queryForObject(Auth.FIELDS + &quot; WHERE username=?&quot;, Auth.USER, code);</span>
+    }
+
+    public Auth.User verify(Credentials data) {
+<span class="fc" id="L56">        record Login(Auth.User user, String hash) { }</span>
+<span class="fc" id="L57">        var rows = db.query(&quot;SELECT id,username,name,role,can_book,enabled,password_hash FROM account &quot;</span>
+<span class="fc" id="L58">                + &quot;WHERE username=?&quot;, (rs, n) -&gt; new Login(Auth.USER.mapRow(rs, n),</span>
+<span class="fc" id="L59">                        rs.getString(&quot;password_hash&quot;)), text(data.username()));</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        Login login = rows.isEmpty() ? new Login(null, dummy) : rows.get(0);</span>
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">        if (!validPassword(data.password()) || !encoder.matches(data.password(), login.hash())</span>
+<span class="pc bpc" id="L62" title="1 of 4 branches missed.">                || login.user() == null || !login.user().enabled()) {</span>
+<span class="fc" id="L63">            throw new Problem(401, &quot;账号、密码错误或账号已停用&quot;);</span>
+        }
+<span class="fc" id="L65">        return login.user();</span>
+    }
+
+    public List&lt;Auth.User&gt; users() {
+<span class="nc" id="L69">        return db.query(Auth.FIELDS + &quot; WHERE role &lt;&gt; 'ADMIN' ORDER BY username&quot;, Auth.USER);</span>
+    }
+
+    @Transactional
+    public Auth.User update(long actor, long id, Change data) {
+<span class="fc" id="L74">        var rows = db.query(Auth.FIELDS + &quot; WHERE id=? FOR UPDATE&quot;, Auth.USER, id);</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (rows.isEmpty()) {</span>
+<span class="fc" id="L76">            throw new Problem(404, &quot;师生账号不存在&quot;);</span>
+        }
+<span class="fc" id="L78">        var old = rows.get(0);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (&quot;ADMIN&quot;.equals(old.role())) {</span>
+<span class="fc" id="L80">            throw new Problem(403, &quot;只可维护师生账号&quot;);</span>
+        }
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">        String name = data.name() == null ? old.name() : text(data.name());</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        String role = data.role() == null ? old.role() : text(data.role());</span>
+<span class="fc" id="L84">        roster.check(old.username(), name, role);</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        boolean enabled = data.enabled() == null ? old.enabled() : data.enabled();</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        boolean canBook = data.can_book() == null ? old.can_book() : data.can_book();</span>
+<span class="fc" id="L87">        var changed = new Auth.User(id, old.username(), name, role, canBook, enabled);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (changed.equals(old)) {</span>
+<span class="fc" id="L89">            return old;</span>
+        }
+<span class="fc" id="L91">        db.update(&quot;UPDATE account SET name=?,role=?,enabled=?,can_book=? WHERE id=?&quot;,</span>
+<span class="fc" id="L92">                name, role, enabled, canBook, id);</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">        String detail = &quot;姓名更正=&quot; + !old.name().equals(name) + &quot;, 身份=&quot; + old.role() + &quot;→&quot; + role</span>
+<span class="fc" id="L94">                + &quot;, 启用=&quot; + old.enabled() + &quot;→&quot; + enabled + &quot;, 预约=&quot; + old.can_book() + &quot;→&quot; + canBook;</span>
+<span class="fc" id="L95">        db.update(&quot;INSERT INTO audit_log(actor_id,action,target_id,detail) VALUES (?,'USER_UPDATE',?,?)&quot;,</span>
+<span class="fc" id="L96">                actor, id, detail);</span>
+<span class="fc" id="L97">        return changed;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Reports.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">Reports.java</span></div><h1>Reports.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** One repeatable-read snapshot per report, including both page and count. */
+@Service
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+public class Reports {
+<span class="fc" id="L20">    private static final ZoneOffset ZONE = ZoneOffset.ofHours(8);</span>
+    private final JdbcTemplate db;
+
+<span class="fc" id="L23">    public Reports(JdbcTemplate db) {</span>
+<span class="fc" id="L24">        this.db = db;</span>
+<span class="fc" id="L25">    }</span>
+
+    public record Filter(LocalDate from, LocalDate to, long labId, long deviceId, String scope) {
+<span class="fc" id="L28">        public Filter {</span>
+<span class="pc bpc" id="L29" title="1 of 6 branches missed.">            if (from != null &amp;&amp; to != null &amp;&amp; from.isAfter(to)) {</span>
+<span class="fc" id="L30">                throw new Problem(400, &quot;结束日期不能早于开始日期&quot;);</span>
+            }
+<span class="pc bpc" id="L32" title="2 of 6 branches missed.">            if (labId &lt; 0 || deviceId &lt; 0 || !Set.of(&quot;&quot;, &quot;ROOM&quot;, &quot;DEVICE&quot;).contains(scope)) {</span>
+<span class="fc" id="L33">                throw new Problem(400, &quot;请选择正确的资源范围&quot;);</span>
+            }
+<span class="fc" id="L35">        }</span>
+    }
+
+<span class="fc" id="L38">    public record Page(List&lt;Map&lt;String, Object&gt;&gt; items, long total) {}</span>
+
+    public Page bookings(Filter f, String status, int page, int size, boolean includeLocked) {
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (!Set.of(&quot;&quot;, &quot;ACTIVE&quot;, &quot;ENDED&quot;, &quot;CANCELLED&quot;).contains(status)) {</span>
+<span class="fc" id="L42">            throw new Problem(400, &quot;预约状态无效&quot;);</span>
+        }
+<span class="pc bpc" id="L44" title="1 of 6 branches missed.">        if (page &lt; 1 || size &lt; 1 || size &gt; 200) {</span>
+<span class="fc" id="L45">            throw new Problem(400, &quot;请从第 1 页开始，每页最多 200 条&quot;);</span>
+        }
+<span class="fc" id="L47">        LocalDateTime now = LocalDateTime.now(ZONE);</span>
+<span class="fc" id="L48">        int finished = 0;</span>
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">        while (finished &lt; 10 &amp;&amp; !Slots.finish(finished + 1).isAfter(now.toLocalTime())) {</span>
+<span class="fc" id="L50">            ++finished;</span>
+        }
+<span class="fc" id="L52">        StringBuilder where = new StringBuilder(&quot;&quot;&quot;</span>
+                FROM (SELECT b.id, b.user_id, b.lab_id, b.device_id, b.day,
+                       b.start_slot, b.end_slot, b.version, b.created_at, b.updated_at,
+                       CASE WHEN b.status = 'ACTIVE' AND (b.day &lt; ? OR (b.day = ? AND b.end_slot &lt;= ?))
+                           THEN 'ENDED' ELSE b.status END AS status, a.username, a.name
+                      FROM booking b JOIN account a ON a.id = b.user_id) d
+                WHERE 1=1
+                &quot;&quot;&quot;);
+<span class="fc" id="L60">        List&lt;Object&gt; args = new ArrayList&lt;&gt;(List.of(now.toLocalDate(), now.toLocalDate(), finished));</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        if (f.from() != null) {</span>
+<span class="fc" id="L62">            where.append(&quot; AND d.day &gt;= ?&quot;);</span>
+<span class="fc" id="L63">            args.add(f.from());</span>
+        }
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        if (f.to() != null) {</span>
+<span class="fc" id="L66">            where.append(&quot; AND d.day &lt;= ?&quot;);</span>
+<span class="fc" id="L67">            args.add(f.to());</span>
+        }
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        if (f.labId() != 0) {</span>
+<span class="fc" id="L70">            where.append(&quot; AND d.lab_id = ?&quot;);</span>
+<span class="fc" id="L71">            args.add(f.labId());</span>
+        }
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (f.deviceId() != 0) {</span>
+<span class="fc" id="L74">            where.append(&quot; AND (d.device_id = ?&quot;);</span>
+<span class="fc" id="L75">            args.add(f.deviceId());</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">            if (includeLocked) {</span>
+<span class="fc" id="L77">                where.append(&quot; OR (d.device_id IS NULL AND d.lab_id = (SELECT lab_id FROM device WHERE id = ?))&quot;);</span>
+<span class="fc" id="L78">                args.add(f.deviceId());</span>
+            }
+<span class="fc" id="L80">            where.append(&quot;)&quot;);</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">        } else if (&quot;ROOM&quot;.equals(f.scope())) {</span>
+<span class="nc" id="L82">            where.append(&quot; AND d.device_id IS NULL&quot;);</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">        } else if (&quot;DEVICE&quot;.equals(f.scope())) {</span>
+<span class="nc" id="L84">            where.append(&quot; AND d.device_id IS NOT NULL&quot;);</span>
+        }
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        if (!status.isBlank()) {</span>
+<span class="fc" id="L87">            where.append(&quot; AND d.status = ?&quot;);</span>
+<span class="fc" id="L88">            args.add(status);</span>
+        }
+<span class="fc" id="L90">        Long total = db.queryForObject(&quot;SELECT COUNT(*) &quot; + where, Long.class, args.toArray());</span>
+<span class="fc" id="L91">        args.add(size);</span>
+<span class="fc" id="L92">        args.add((page - 1L) * size);</span>
+<span class="fc" id="L93">        List&lt;Map&lt;String, Object&gt;&gt; items = db.queryForList(</span>
+                &quot;SELECT d.* &quot; + where + &quot; ORDER BY d.day DESC, d.start_slot DESC, d.id DESC LIMIT ? OFFSET ?&quot;,
+<span class="fc" id="L95">                args.toArray());</span>
+<span class="fc" id="L96">        return new Page(items, total);</span>
+    }
+
+    public Utilization.Table stats(Filter f) {
+<span class="fc" id="L100">        LocalDate today = LocalDate.now(ZONE);</span>
+<span class="pc bpc" id="L101" title="3 of 4 branches missed.">        LocalDate from = f.from() != null ? f.from() : f.to() == null ? today : f.to().minusDays(6);</span>
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">        LocalDate to = f.to() != null ? f.to() : from.plusDays(6);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (to.isAfter(from.plusDays(365))) {</span>
+<span class="fc" id="L104">            throw new Problem(400, &quot;单次统计最多 366 天&quot;);</span>
+        }
+<span class="fc" id="L106">        List&lt;Utilization.Resource&gt; resources = db.query(&quot;&quot;&quot;</span>
+                SELECT lab_id, device_id, label FROM (
+                    SELECT id AS lab_id, 0 AS device_id, CONCAT(code, ' ', name) AS label FROM lab
+                    UNION ALL
+                    SELECT lab_id, id, CONCAT(code, ' ', name) FROM device
+                ) r WHERE (? = 0 OR lab_id = ?) AND (? = 0 OR device_id = ?)
+                ORDER BY lab_id, device_id
+<span class="fc" id="L113">                &quot;&quot;&quot;, (rs, n) -&gt; new Utilization.Resource(rs.getLong(1), rs.getLong(2), rs.getString(3)),</span>
+<span class="fc" id="L114">                f.labId(), f.labId(), f.deviceId(), f.deviceId());</span>
+<span class="fc" id="L115">        Utilization data = new Utilization(today);</span>
+<span class="fc" id="L116">        db.query(&quot;&quot;&quot;</span>
+                SELECT lab_id, device_id, day, slot, is_open FROM availability
+                WHERE day BETWEEN ? AND ? AND (? = 0 OR lab_id = ?)
+<span class="fc" id="L119">                &quot;&quot;&quot;, (RowCallbackHandler) rs -&gt; data.configure(rs.getLong(1), rs.getLong(2),</span>
+<span class="fc" id="L120">                rs.getObject(3, LocalDate.class), rs.getInt(4), rs.getBoolean(5)), from, to, f.labId(), f.labId());</span>
+<span class="fc" id="L121">        db.query(&quot;&quot;&quot;</span>
+                SELECT lab_id, day, start_slot, end_slot FROM schedule
+                WHERE day BETWEEN ? AND ? AND (? = 0 OR lab_id = ?)
+<span class="fc" id="L124">                &quot;&quot;&quot;, (RowCallbackHandler) rs -&gt; data.schedule(rs.getLong(1), rs.getObject(2, LocalDate.class),</span>
+<span class="fc" id="L125">                rs.getInt(3), rs.getInt(4)), from, to, f.labId(), f.labId());</span>
+<span class="fc" id="L126">        db.query(&quot;&quot;&quot;</span>
+                SELECT lab_id, COALESCE(device_id, 0), day, start_slot, end_slot FROM booking
+                WHERE status = 'ACTIVE' AND day BETWEEN ? AND ? AND (? = 0 OR lab_id = ?)
+<span class="fc" id="L129">                &quot;&quot;&quot;, (RowCallbackHandler) rs -&gt; data.reserve(rs.getLong(1), rs.getLong(2),</span>
+<span class="fc" id="L130">                rs.getObject(3, LocalDate.class), rs.getInt(4), rs.getInt(5)), from, to, f.labId(), f.labId());</span>
+<span class="pc bpc" id="L131" title="3 of 4 branches missed.">        boolean deviceTrend = f.deviceId() != 0 || &quot;DEVICE&quot;.equals(f.scope());</span>
+<span class="fc" id="L132">        return data.aggregate(resources, from, to, deviceTrend, f.labId(), f.deviceId());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

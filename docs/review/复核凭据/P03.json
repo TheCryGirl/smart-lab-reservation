@@ -1,0 +1,70 @@
+{
+  "cases": 9,
+  "max_ms": 52.262,
+  "samples": [
+    {
+      "event": "CREATED",
+      "booking": 75,
+      "message": 195,
+      "end_to_end_ms": 46.996,
+      "after_reply_ms": 26.755
+    },
+    {
+      "event": "MOVED",
+      "booking": 75,
+      "message": 196,
+      "end_to_end_ms": 23.721,
+      "after_reply_ms": 2.407
+    },
+    {
+      "event": "CANCELLED",
+      "booking": 75,
+      "message": 197,
+      "end_to_end_ms": 29.662,
+      "after_reply_ms": 2.581
+    },
+    {
+      "event": "CREATED",
+      "booking": 76,
+      "message": 198,
+      "end_to_end_ms": 10.669,
+      "after_reply_ms": 2.387
+    },
+    {
+      "event": "MOVED",
+      "booking": 76,
+      "message": 199,
+      "end_to_end_ms": 36.317,
+      "after_reply_ms": 2.254
+    },
+    {
+      "event": "CANCELLED",
+      "booking": 76,
+      "message": 200,
+      "end_to_end_ms": 52.262,
+      "after_reply_ms": 26.224
+    },
+    {
+      "event": "CREATED",
+      "booking": 77,
+      "message": 201,
+      "end_to_end_ms": 30.973,
+      "after_reply_ms": 22.201
+    },
+    {
+      "event": "MOVED",
+      "booking": 77,
+      "message": 202,
+      "end_to_end_ms": 46.751,
+      "after_reply_ms": 23.55
+    },
+    {
+      "event": "CANCELLED",
+      "booking": 77,
+      "message": 203,
+      "end_to_end_ms": 44.999,
+      "after_reply_ms": 20.471
+    }
+  ],
+  "at": "2026-12-22T23:36:08.573+08:00"
+}

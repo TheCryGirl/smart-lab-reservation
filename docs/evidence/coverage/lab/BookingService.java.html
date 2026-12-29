@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">BookingService.java</span></div><h1>BookingService.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.time.*;
+import java.util.*;
+import lab.CalendarService.Span;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class BookingService {
+    private final JdbcTemplate db;
+    private final CalendarService calendar;
+    private final Events events;
+
+<span class="fc" id="L16">    public BookingService(JdbcTemplate db, CalendarService calendar, Events events) {</span>
+<span class="fc" id="L17">        this.db=db;</span>
+<span class="fc" id="L18">        this.calendar=calendar;</span>
+<span class="fc" id="L19">        this.events=events;</span>
+<span class="fc" id="L20">    }</span>
+
+<span class="fc" id="L22">    public record Change(LocalDate day,int start_slot,int end_slot,int version) {}</span>
+<span class="fc" id="L23">    record Original(long room,long device,LocalDate day,int first,int last,int version,String status) {}</span>
+
+    static String when(LocalDate day,int first,int last) {
+<span class="fc" id="L26">        return day+&quot; 第 &quot;+first+&quot;–&quot;+last+&quot; 节&quot;;</span>
+    }
+    static void allowed(Auth.User user) {
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if(!user.can_book()) throw new Problem(403,&quot;预约权限已停用，请联系管理员&quot;);</span>
+<span class="fc" id="L30">    }</span>
+
+    @Transactional
+    public long create(Auth.User user,Span s) {
+<span class="fc" id="L34">        allowed(user);</span>
+<span class="fc" id="L35">        Slots.validate(s.day(),s.start_slot(),s.end_slot());</span>
+        // Serialize the room AND all its devices before inspecting any occupancy.
+<span class="fc" id="L37">        String name=calendar.resource(s.lab_id(),s.device_id(),true);</span>
+<span class="fc" id="L38">        calendar.ensureFree(s,0);</span>
+<span class="fc" id="L39">        db.update(&quot;&quot;&quot;</span>
+            INSERT INTO booking(user_id,lab_id,device_id,day,start_slot,end_slot)
+            VALUES (?,?,NULLIF(?,0),?,?,?)
+<span class="fc" id="L42">            &quot;&quot;&quot;,user.id(),s.lab_id(),s.device_id(),s.day(),s.start_slot(),s.end_slot());</span>
+<span class="fc" id="L43">        long id=db.queryForObject(&quot;SELECT LAST_INSERT_ID()&quot;,Long.class);</span>
+<span class="fc" id="L44">        events.emit(user.id(),id,1,&quot;CREATED&quot;,&quot;预约成功 · &quot;+name+&quot; · &quot;+when(s.day(),s.start_slot(),s.end_slot()));</span>
+<span class="fc" id="L45">        return id;</span>
+    }
+
+    @Transactional
+    public long revise(Auth.User user,long id,Change next,boolean cancel) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if(!cancel) {</span>
+<span class="fc" id="L51">            allowed(user);</span>
+<span class="fc" id="L52">            Slots.validate(next.day,next.start_slot,next.end_slot);</span>
+        }
+        // Same lock order for schedule, cancellation and rescheduling.
+<span class="fc" id="L55">        var own=db.queryForList(&quot;SELECT lab_id FROM booking WHERE id=? AND user_id=?&quot;,Long.class,id,user.id());</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        if(own.isEmpty()) throw new Problem(404,&quot;未找到本人的预约&quot;);</span>
+<span class="fc" id="L57">        calendar.resource(own.get(0),0,true);</span>
+<span class="fc" id="L58">        Original old=db.queryForObject(&quot;&quot;&quot;</span>
+                SELECT lab_id,device_id,day,start_slot,end_slot,version,status FROM booking WHERE id=? AND user_id=? FOR UPDATE
+<span class="fc" id="L60">                &quot;&quot;&quot;,(rs,i)-&gt;new Original(rs.getLong(1),rs.getLong(2),rs.getDate(3).toLocalDate(),</span>
+<span class="fc" id="L61">                         rs.getInt(4),rs.getInt(5),rs.getInt(6),rs.getString(7)),id,user.id());</span>
+<span class="pc bpc" id="L62" title="2 of 6 branches missed.">        if(old.version!=next.version || !&quot;ACTIVE&quot;.equals(old.status) || Slots.passed(old.day,old.first))</span>
+<span class="fc" id="L63">            throw new Problem(409,&quot;记录已变更或预约已开始，请刷新&quot;);</span>
+<span class="fc" id="L64">        String before=calendar.resource(old.room,old.device,false)+&quot; · &quot;+when(old.day,old.first,old.last);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if(cancel) {</span>
+<span class="fc" id="L66">            db.update(&quot;UPDATE booking SET status='CANCELLED',version=version+1 WHERE id=?&quot;,id);</span>
+<span class="fc" id="L67">            events.emit(user.id(),id,old.version+1,&quot;CANCELLED&quot;,&quot;预约已取消 · &quot;+before);</span>
+        } else {
+<span class="pc bpc" id="L69" title="4 of 6 branches missed.">            if(old.day.equals(next.day) &amp;&amp; old.first==next.start_slot &amp;&amp; old.last==next.end_slot)</span>
+<span class="nc" id="L70">                throw new Problem(400,&quot;新旧时段相同&quot;);</span>
+<span class="fc" id="L71">            calendar.ensureFree(new Span(old.room,old.device,next.day,next.start_slot,next.end_slot,null),id);</span>
+<span class="fc" id="L72">            db.update(&quot;UPDATE booking SET day=?,start_slot=?,end_slot=?,version=version+1 WHERE id=?&quot;,</span>
+<span class="fc" id="L73">                    next.day,next.start_slot,next.end_slot,id);</span>
+<span class="fc" id="L74">            events.emit(user.id(),id,old.version+1,&quot;MOVED&quot;,&quot;预约已改期 · &quot;+before+&quot; → &quot;+when(next.day,next.start_slot,next.end_slot));</span>
+        }
+<span class="fc" id="L76">        return id;</span>
+    }
+
+    public List&lt;Map&lt;String,Object&gt;&gt; own(long uid) {
+<span class="fc" id="L80">        var rows=db.queryForList(&quot;SELECT * FROM booking WHERE user_id=? ORDER BY id DESC&quot;,uid);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        for(var row:rows) {</span>
+<span class="fc" id="L82">            LocalDate day=LocalDate.parse(row.get(&quot;day&quot;).toString());</span>
+<span class="fc" id="L83">            row.put(&quot;day&quot;,day.toString());</span>
+<span class="fc" id="L84">            boolean active=&quot;ACTIVE&quot;.equals(row.get(&quot;status&quot;));</span>
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">            if(active &amp;&amp; !day.atTime(Slots.finish((int)row.get(&quot;end_slot&quot;))).isAfter(LocalDateTime.now())) row.put(&quot;status&quot;,&quot;ENDED&quot;);</span>
+<span class="pc bpc" id="L86" title="1 of 4 branches missed.">            row.put(&quot;editable&quot;,active &amp;&amp; !Slots.passed(day,(int)row.get(&quot;start_slot&quot;)));</span>
+<span class="fc" id="L87">        }</span>
+<span class="fc" id="L88">        return rows;</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,106 @@
+{
+  "lines": [
+    [
+      "SearchIndex",
+      44,
+      46
+    ],
+    [
+      "CatalogEditor",
+      64,
+      88
+    ],
+    [
+      "CatalogReader",
+      34,
+      34
+    ],
+    [
+      "CalendarService",
+      62,
+      64
+    ],
+    [
+      "ImportService",
+      102,
+      107
+    ],
+    [
+      "IdentityService",
+      51,
+      52
+    ],
+    [
+      "Events",
+      26,
+      26
+    ],
+    [
+      "BookingService",
+      47,
+      48
+    ],
+    [
+      "Utilization",
+      48,
+      48
+    ],
+    [
+      "Reports",
+      59,
+      63
+    ]
+  ],
+  "suites": [
+    {
+      "name": "lab.CalendarTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.593"
+    },
+    {
+      "name": "lab.CatalogTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.136"
+    },
+    {
+      "name": "lab.DatabaseTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "6.293"
+    },
+    {
+      "name": "lab.EventsTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.327"
+    },
+    {
+      "name": "lab.IdentityServiceTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.805"
+    },
+    {
+      "name": "lab.ReportsTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.034"
+    }
+  ],
+  "covered": 537,
+  "total": 576
+}

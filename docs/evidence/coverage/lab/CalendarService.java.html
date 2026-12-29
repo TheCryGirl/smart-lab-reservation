@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CalendarService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">CalendarService.java</span></div><h1>CalendarService.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.time.LocalDate;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.*;
+
+@Service
+public class CalendarService {
+    private final JdbcTemplate db;
+    private final boolean optimized;
+
+<span class="fc" id="L15">    public CalendarService(JdbcTemplate db, @Value(&quot;${LAB_OPTIMIZED:true}&quot;) boolean optimized) {</span>
+<span class="fc" id="L16">        this.db=db;</span>
+<span class="fc" id="L17">        this.optimized=optimized;</span>
+<span class="fc" id="L18">    }</span>
+
+<span class="fc" id="L20">    public record Cell(LocalDate day, int slot, String state, String reason) {}</span>
+<span class="fc" id="L21">    public record Span(long lab_id,long device_id,LocalDate day,int start_slot,int end_slot,Boolean is_open) {}</span>
+<span class="fc" id="L22">    record Entry(LocalDate day, int first,int last,long device,long id,String state,String reason) {}</span>
+
+    String resource(long room,long device,boolean lock) {
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        List&lt;String&gt; codes=db.queryForList(&quot;SELECT code FROM lab WHERE id=?&quot;+(lock?&quot; FOR UPDATE&quot;:&quot;&quot;),String.class,room);</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">        if(codes.isEmpty()) throw new Problem(400,&quot;实验室不存在&quot;);</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        if(device==0) return codes.get(0)+&quot; 整室&quot;;</span>
+<span class="fc" id="L28">        var units=db.queryForList(&quot;SELECT code FROM device WHERE id=? AND lab_id=?&quot;,String.class,device,room);</span>
+<span class="pc bpc" id="L29" title="1 of 2 branches missed.">        if(units.isEmpty()) throw new Problem(400,&quot;设备不属于所选实验室&quot;);</span>
+<span class="fc" id="L30">        return codes.get(0)+&quot; 设备 &quot;+units.get(0);</span>
+    }
+
+    List&lt;Entry&gt; collect(long room,LocalDate from,LocalDate to) {
+<span class="fc" id="L34">        List&lt;Entry&gt; entries=new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L35">        entries.addAll(db.query(&quot;&quot;&quot;</span>
+            SELECT day,slot,device_id,is_open FROM availability WHERE lab_id=? AND day BETWEEN ? AND ?
+<span class="fc" id="L37">            &quot;&quot;&quot;,(rs,i)-&gt;new Entry(rs.getDate(1).toLocalDate(),rs.getInt(2),rs.getInt(2),rs.getLong(3),0,</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">                    rs.getBoolean(4)?&quot;OPEN&quot;:&quot;OFF&quot;,&quot;开放设置&quot;),room,from,to));</span>
+<span class="fc" id="L39">        entries.addAll(db.query(&quot;&quot;&quot;</span>
+            SELECT day,start_slot,end_slot FROM schedule WHERE lab_id=? AND day BETWEEN ? AND ?
+<span class="nc" id="L41">            &quot;&quot;&quot;,(rs,i)-&gt;new Entry(rs.getDate(1).toLocalDate(),rs.getInt(2),rs.getInt(3),0,0,</span>
+<span class="fc" id="L42">                    &quot;COURSE&quot;,&quot;实验课占用整室&quot;),room,from,to));</span>
+<span class="fc" id="L43">        entries.addAll(db.query(&quot;&quot;&quot;</span>
+            SELECT day,start_slot,end_slot,device_id,id FROM booking WHERE lab_id=? AND day BETWEEN ? AND ? AND status='ACTIVE'
+<span class="fc" id="L45">            &quot;&quot;&quot;,(rs,i)-&gt;new Entry(rs.getDate(1).toLocalDate(),rs.getInt(2),rs.getInt(3),rs.getLong(4),rs.getLong(5),</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">                    &quot;BOOKED&quot;,rs.getLong(4)==0?&quot;整室已预约&quot;:&quot;设备已预约&quot;),room,from,to));</span>
+<span class="fc" id="L47">        return entries;</span>
+    }
+
+    static Cell decide(List&lt;Entry&gt; entries,LocalDate day,int slot,long device,long exclude) {
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        if(Slots.passed(day,slot)) return new Cell(day,slot,&quot;PAST&quot;,&quot;该节次已经开始&quot;);</span>
+<span class="fc" id="L52">        boolean open=Slots.visible(day);</span>
+<span class="fc" id="L53">        boolean disabled=false;</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        for(Entry e:entries) {</span>
+<span class="fc bfc" id="L55" title="All 6 branches covered.">            if(!day.equals(e.day) || slot&lt;e.first || slot&gt;e.last) continue;</span>
+<span class="fc bfc" id="L56" title="All 4 branches covered.">            if(e.state.equals(&quot;OFF&quot;) || e.state.equals(&quot;OPEN&quot;)) {</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">                if(e.device==0) open=e.state.equals(&quot;OPEN&quot;);</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">                else if(e.device==device) disabled=e.state.equals(&quot;OFF&quot;);</span>
+<span class="fc bfc" id="L59" title="All 6 branches covered.">            } else if((e.id==0 || e.id!=exclude) &amp;&amp; Slots.clashes(device,e.device)) {</span>
+<span class="fc" id="L60">                return new Cell(day,slot,e.state,e.reason);</span>
+            }
+<span class="fc" id="L62">        }</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if(!open) return new Cell(day,slot,&quot;CLOSED&quot;,&quot;实验室未开放&quot;);</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        if(disabled) return new Cell(day,slot,&quot;DISABLED&quot;,&quot;该设备停用&quot;);</span>
+<span class="fc" id="L65">        return new Cell(day,slot,&quot;FREE&quot;,&quot;可预约&quot;);</span>
+    }
+
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public List&lt;Cell&gt; week(long room,long device,LocalDate start) {
+<span class="fc" id="L70">        resource(room,device,false);</span>
+<span class="fc" id="L71">        List&lt;Cell&gt; result=new ArrayList&lt;&gt;(70);</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        List&lt;Entry&gt; range=optimized?collect(room,start,start.plusDays(6)):List.of();</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for(int i=0;i&lt;7;i++) {</span>
+<span class="fc" id="L74">            LocalDate day=start.plusDays(i);</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">            List&lt;Entry&gt; entries=optimized?range:collect(room,day,day);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            for(int slot=1;slot&lt;=10;slot++) result.add(decide(entries,day,slot,device,0));</span>
+        }
+<span class="fc" id="L78">        return result;</span>
+    }
+
+    void ensureFree(Span span,long exclude) {
+<span class="fc" id="L82">        var entries=collect(span.lab_id,span.day,span.day);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        for(int slot=span.start_slot;slot&lt;=span.end_slot;slot++) {</span>
+<span class="fc" id="L84">            var cell=decide(entries,span.day,slot,span.device_id,exclude);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            if(!cell.state.equals(&quot;FREE&quot;))</span>
+<span class="fc" id="L86">                throw new Problem(409,span.day+&quot; 第 &quot;+slot+&quot; 节&quot;+cell.reason+&quot;，请选择其他时段&quot;);</span>
+        }
+<span class="fc" id="L88">    }</span>
+
+    @Transactional
+    public void configure(long actor,Span s) {
+<span class="fc" id="L92">        Slots.validate(s.day,s.start_slot,s.end_slot);</span>
+<span class="pc bpc" id="L93" title="2 of 4 branches missed.">        if(s.is_open==null || Slots.passed(s.day,s.start_slot)) throw new Problem(400,&quot;请选择未来节次和有效状态&quot;);</span>
+<span class="fc" id="L94">        resource(s.lab_id,s.device_id,true);</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        if(!s.is_open) {</span>
+<span class="fc" id="L96">            var impacts=db.queryForList(&quot;&quot;&quot;</span>
+                SELECT id FROM booking WHERE lab_id=? AND day=? AND status='ACTIVE'
+                AND start_slot&lt;=? AND end_slot&gt;=? AND (?=0 OR device_id=?)
+<span class="fc" id="L99">                &quot;&quot;&quot;,Long.class,s.lab_id,s.day,s.end_slot,s.start_slot,s.device_id,s.device_id);</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">            if(!impacts.isEmpty()) throw new Problem(409,&quot;第 &quot;+s.start_slot+&quot;–&quot;+s.end_slot+&quot; 节影响预约 &quot;+impacts+&quot;，设置未更改&quot;);</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            if(s.device_id!=0 &amp;&amp; !db.queryForList(&quot;&quot;&quot;</span>
+                SELECT id FROM schedule WHERE lab_id=? AND day=? AND start_slot&lt;=? AND end_slot&gt;=?
+                AND FIND_IN_SET(?,device_ids)&gt;0
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">                &quot;&quot;&quot;,Long.class,s.lab_id,s.day,s.end_slot,s.start_slot,s.device_id).isEmpty())</span>
+<span class="nc" id="L105">                throw new Problem(409,&quot;排课需要这台设备，无法停用&quot;);</span>
+        }
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for(int i=s.start_slot;i&lt;=s.end_slot;i++) db.update(&quot;&quot;&quot;</span>
+                INSERT INTO availability(lab_id,device_id,day,slot,is_open) VALUES(?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE is_open=?
+<span class="fc" id="L110">                &quot;&quot;&quot;,s.lab_id,s.device_id,s.day,i,s.is_open,s.is_open);</span>
+<span class="fc" id="L111">        db.update(&quot;INSERT INTO audit_log(actor_id,action,target_id,detail) VALUES(?,'AVAILABILITY',?,?)&quot;,</span>
+<span class="fc" id="L112">                actor,s.lab_id,s.toString());</span>
+<span class="fc" id="L113">    }</span>
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

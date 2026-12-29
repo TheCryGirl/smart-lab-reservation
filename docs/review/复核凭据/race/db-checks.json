@@ -1,0 +1,62 @@
+[
+  {
+    "case": "race",
+    "concurrency": 50,
+    "round": 1,
+    "expected": 1,
+    "returned_ids": [
+      7
+    ],
+    "target_active": 1,
+    "bookings": 1,
+    "events": 1,
+    "inbox": 1,
+    "expected_conflicts": 49,
+    "failed_requests": 0,
+    "elapsed_s": 0.20874,
+    "count_sql": "SELECT COUNT(*) FROM booking WHERE status='ACTIVE' AND ((lab_id=1 AND (device_id=1 OR device_id IS NULL) AND day='2027-01-04' AND start_slot<=1 AND end_slot>=1))",
+    "snapshot_before": "73e268c96304e4b96995ba427714d74539c03bfdbcd50d4926f819d98b6797e6",
+    "snapshot_after": "73e268c96304e4b96995ba427714d74539c03bfdbcd50d4926f819d98b6797e6",
+    "passed": true
+  },
+  {
+    "case": "race",
+    "concurrency": 100,
+    "round": 1,
+    "expected": 1,
+    "returned_ids": [
+      8
+    ],
+    "target_active": 1,
+    "bookings": 1,
+    "events": 1,
+    "inbox": 1,
+    "expected_conflicts": 99,
+    "failed_requests": 0,
+    "elapsed_s": 0.21325,
+    "count_sql": "SELECT COUNT(*) FROM booking WHERE status='ACTIVE' AND ((lab_id=1 AND (device_id=1 OR device_id IS NULL) AND day='2027-01-04' AND start_slot<=1 AND end_slot>=1))",
+    "snapshot_before": "73e268c96304e4b96995ba427714d74539c03bfdbcd50d4926f819d98b6797e6",
+    "snapshot_after": "73e268c96304e4b96995ba427714d74539c03bfdbcd50d4926f819d98b6797e6",
+    "passed": true
+  },
+  {
+    "case": "race",
+    "concurrency": 200,
+    "round": 1,
+    "expected": 1,
+    "returned_ids": [
+      9
+    ],
+    "target_active": 1,
+    "bookings": 1,
+    "events": 1,
+    "inbox": 1,
+    "expected_conflicts": 199,
+    "failed_requests": 0,
+    "elapsed_s": 0.38822,
+    "count_sql": "SELECT COUNT(*) FROM booking WHERE status='ACTIVE' AND ((lab_id=1 AND (device_id=1 OR device_id IS NULL) AND day='2027-01-04' AND start_slot<=1 AND end_slot>=1))",
+    "snapshot_before": "73e268c96304e4b96995ba427714d74539c03bfdbcd50d4926f819d98b6797e6",
+    "snapshot_after": "73e268c96304e4b96995ba427714d74539c03bfdbcd50d4926f819d98b6797e6",
+    "passed": true
+  }
+]

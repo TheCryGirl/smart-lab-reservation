@@ -1,0 +1,4 @@
+stage,case,concurrency,samples,ok,conflicts,errors,error_pct,avg_ms,p90_ms,tps,elapsed_s
+after,race,50,50,1,49,0,0.0,161.531,199.594,239.536,0.20874
+after,race,100,100,1,99,0,0.0,121.112,190.678,468.932,0.21325
+after,race,200,200,1,199,0,0.0,193.449,325.928,515.172,0.38822

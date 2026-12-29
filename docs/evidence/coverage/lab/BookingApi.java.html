@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BookingApi.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab</a> &gt; <a href="index.source.html" class="el_package">lab</a> &gt; <span class="el_source">BookingApi.java</span></div><h1>BookingApi.java</h1><pre class="source lang-java linenums">package lab;
+
+import java.time.LocalDate;
+import java.util.*;
+import org.springframework.web.bind.annotation.*;
+import lab.CalendarService.Span;
+import lab.BookingService.Change;
+
+@RestController
+@RequestMapping(&quot;/api&quot;)
+public class BookingApi {
+    private final Auth auth;
+    private final BookingService service;
+    private final CalendarService calendar;
+<span class="fc" id="L15">    public BookingApi(Auth auth,BookingService service,CalendarService calendar) {</span>
+<span class="fc" id="L16">        this.auth=auth;</span>
+<span class="fc" id="L17">        this.service=service;</span>
+<span class="fc" id="L18">        this.calendar=calendar;</span>
+<span class="fc" id="L19">    }</span>
+
+    @GetMapping(&quot;/week&quot;)
+    Object week(@RequestParam long lab_id, @RequestParam(defaultValue=&quot;0&quot;) long device_id,@RequestParam LocalDate start) {
+<span class="nc" id="L23">        auth.current();</span>
+<span class="nc" id="L24">        return calendar.week(lab_id,device_id,start);</span>
+    }
+    @GetMapping(&quot;/bookings&quot;)
+<span class="nc" id="L27">    Object own() {return service.own(auth.member().id());}</span>
+
+    @PostMapping(&quot;/bookings&quot;)
+<span class="nc" id="L30">    Object create(@RequestBody Span body) {return Map.of(&quot;id&quot;,service.create(auth.member(),body));}</span>
+
+    @PostMapping(&quot;/bookings/{id}/move&quot;)
+    Object move(@PathVariable long id,@RequestBody Change body) {
+<span class="nc" id="L34">        return Map.of(&quot;id&quot;,service.revise(auth.member(),id,body,false));</span>
+    }
+
+    @PostMapping(&quot;/bookings/{id}/cancel&quot;)
+    Object cancel(@PathVariable long id,@RequestBody Change body) {
+<span class="nc" id="L39">        return Map.of(&quot;id&quot;,service.revise(auth.member(),id,body,true));</span>
+    }
+
+    @PostMapping(&quot;/admin/availability&quot;)
+    Object configure(@RequestBody Span body) {
+<span class="nc" id="L44">        calendar.configure(auth.admin().id(),body);</span>
+<span class="nc" id="L45">        return Map.of(&quot;ok&quot;,true);</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
