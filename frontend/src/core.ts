@@ -64,6 +64,36 @@ export const messages = ref<Message[]>([])
 export const unread = computed(() => messages.value.filter((m) => !m.is_read).length)
 export const resource = reactive({ lab: 0, device: 0 })
 export const moving = ref<Booking>()
+export type Suggestion = {
+  lab_id: number
+  device_id: number
+  day: string
+  start_slot: number
+  end_slot: number
+}
+export type AssistantDraft = {
+  lab_id: number
+  device_id: number
+  course_id: number
+  day: string
+  days: number
+  first: number
+  last: number
+  length: number
+  priority: string
+  hints: string[]
+}
+export type AssistantFocus = {
+  course: number
+  lab: number
+  device: number
+  material: number
+  window: Pick<AssistantDraft, 'day' | 'days' | 'first' | 'last' | 'length' | 'priority'> | null
+}
+export const assistantDraft = ref<AssistantDraft>()
+export const assistantEntry = ref<{ focus: AssistantFocus; prompt: string }>()
+export const suggestion = ref<Suggestion>()
+export const startingPoint = ref<Pick<Suggestion, 'day' | 'start_slot' | 'end_slot'>>()
 export const route = ref(location.hash.slice(1))
 window.addEventListener('hashchange', () => {
   route.value = location.hash.slice(1)
@@ -168,6 +198,10 @@ export function reset() {
   user.value = undefined
   messages.value = []
   moving.value = undefined
+  suggestion.value = undefined
+  startingPoint.value = undefined
+  assistantDraft.value = undefined
+  assistantEntry.value = undefined
   resource.lab = 0
   resource.device = 0
   catalog.value = { periods: [], labs: [], devices: [], courses: [], materials: [] }
