@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-22T23:40:19.076138+08:00",
+  "redacted": [
+    {
+      "request": "GET /api/admin/users",
+      "status": 403,
+      "response": {
+        "message": "需要管理员权限"
+      }
+    },
+    {
+      "request": "GET /api/admin/users",
+      "status": 403,
+      "response": {
+        "message": "需要管理员权限"
+      }
+    },
+    {
+      "request": "GET /api/auth/me",
+      "status": 401,
+      "response": {
+        "message": "请先登录"
+      }
+    }
+  ],
+  "observed_credentials": false,
+  "log_lines": 19,
+  "checked_patterns": 8,
+  "roles": [
+    "TEACHER",
+    "STUDENT",
+    "anonymous"
+  ],
+  "hash_stored_accounts": 204,
+  "accounts": 204
+}

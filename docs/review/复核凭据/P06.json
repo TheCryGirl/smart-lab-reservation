@@ -1,0 +1,45 @@
+{
+  "cases": 4,
+  "worst_ms": 405.138,
+  "samples": [
+    {
+      "label": "200 rows",
+      "bytes": 9459,
+      "status": 200,
+      "time_ms": 282.854,
+      "result": {
+        "OK": 200,
+        "DUPLICATE": 0,
+        "INVALID": 0,
+        "CONFLICT": 0
+      }
+    },
+    {
+      "label": "201 rows",
+      "bytes": 9487,
+      "status": 400,
+      "time_ms": 54.127,
+      "result": "单次最多导入 200 行"
+    },
+    {
+      "label": "1 MiB",
+      "bytes": 1048576,
+      "status": 200,
+      "time_ms": 405.138,
+      "result": {
+        "OK": 200,
+        "DUPLICATE": 0,
+        "INVALID": 0,
+        "CONFLICT": 0
+      }
+    },
+    {
+      "label": "1 MiB + 1 byte",
+      "bytes": 1048577,
+      "status": 400,
+      "time_ms": 32.814,
+      "result": "请检查日期、字段类型和文件大小（最大 1 MB）"
+    }
+  ],
+  "at": "2026-12-22T23:36:09.509+08:00"
+}

@@ -1,0 +1,17 @@
+{
+  "rooms": 4,
+  "devices": 20,
+  "new_id": 4,
+  "new_devices": [
+    19,
+    20
+  ],
+  "booking": 79,
+  "preserved": 4,
+  "states": [
+    "BOOKED",
+    "BOOKED",
+    "FREE"
+  ],
+  "at": "2026-12-22T23:36:10.549+08:00"
+}
