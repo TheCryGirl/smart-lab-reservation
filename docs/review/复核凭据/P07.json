@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-22T15:39:15.806Z",
+  "type": "UI fixture, constructed read-only values",
+  "samples": [
+    {
+      "used": 3,
+      "available": 4000,
+      "expected": "0.08%",
+      "actual": "0.08%"
+    },
+    {
+      "used": 3,
+      "available": 7,
+      "expected": "42.86%",
+      "actual": "42.86%"
+    },
+    {
+      "used": 0,
+      "available": 8,
+      "expected": "0.00%",
+      "actual": "0.00%"
+    },
+    {
+      "used": 0,
+      "available": 0,
+      "expected": "无可约时段",
+      "actual": "无可约时段"
+    }
+  ],
+  "rangeWarning": true,
+  "oldRounding": "0.07"
+}
