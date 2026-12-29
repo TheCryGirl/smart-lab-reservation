@@ -1,4 +1,8 @@
 /.local/
+/backend/config/*
+!/backend/config/assistant.example.properties
+/docs/验收/本轮记录/
+/docs/验收/样例数据/
 **/target/
 **/node_modules/
 **/dist/
