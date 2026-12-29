@@ -1,0 +1,42 @@
+{
+  "count": 6,
+  "states": [
+    {
+      "day": "2026-12-23",
+      "slot": 1,
+      "state": "BOOKED",
+      "reason": "设备已预约"
+    },
+    {
+      "day": "2026-12-23",
+      "slot": 3,
+      "state": "COURSE",
+      "reason": "实验课占用整室"
+    },
+    {
+      "day": "2026-12-23",
+      "slot": 5,
+      "state": "DISABLED",
+      "reason": "该设备停用"
+    },
+    {
+      "day": "2026-12-23",
+      "slot": 7,
+      "state": "FREE",
+      "reason": "可预约"
+    },
+    {
+      "day": "2027-01-30",
+      "slot": 1,
+      "state": "CLOSED",
+      "reason": "实验室未开放"
+    },
+    {
+      "day": "2026-12-20",
+      "slot": 1,
+      "state": "PAST",
+      "reason": "该节次已经开始"
+    }
+  ],
+  "at": "2026-12-22T23:36:10.657+08:00"
+}

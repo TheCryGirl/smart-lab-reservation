@@ -1,0 +1,17 @@
+﻿[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.460 s -- in lab.CalendarTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.135 s -- in lab.CatalogTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.255 s -- in lab.DatabaseTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.296 s -- in lab.EventsTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.794 s -- in lab.IdentityServiceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in lab.ReportsTest
+[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  15.531 s
+[INFO] Finished at: 2026-12-22T23:39:04+08:00
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.623 s -- in lab.ReviewRollbackTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  10.582 s
+[INFO] Finished at: 2026-12-22T23:39:16+08:00
+Frontend: npm ci --offline / npm run lint / npm run build. ESLint files 11, warnings 0, errors 0.
+JAR SHA-256  0b34d1cd78f19a5911b28512de19177a8af5b51785879dc5dc94d0adb1d871d9
