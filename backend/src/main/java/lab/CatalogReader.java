@@ -52,7 +52,8 @@ public class CatalogReader {
         return result;
     }
 
-    private Catalog load() {
+    // Allocation needs current lab/course links from the same snapshot as occupancy.
+    Catalog load() {
         var labs = db.query("SELECT id,code,name,location,description FROM lab ORDER BY id",
                 (rs, n) -> new Catalog.Lab(rs.getLong(1), rs.getString(2), rs.getString(3),
                         rs.getString(4), rs.getString(5)));
