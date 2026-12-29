@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RotateCw, Inbox } from '@lucide/vue'
+import { RotateCw, Inbox, Plus, Mail, MailOpen, Clock3, CalendarDays, RotateCcw } from '@lucide/vue'
 import {
   api,
   user,
@@ -15,6 +15,8 @@ import {
   deviceName,
   labName,
   slotText,
+  clockRange,
+  weekday,
   statuses,
   go,
   type Booking,
@@ -99,7 +101,7 @@ function askCancel(b: Booking) {
 }
 </script>
 <template>
-  <div class="title row spread">
+  <div class="title row spread personal-title">
     <div>
       <h1>{{ mail ? '站内信' : '我的预约' }}</h1>
       <p>
@@ -110,10 +112,10 @@ function askCancel(b: Booking) {
         }}
       </p>
     </div>
-    <button v-if="!mail" class="primary" @click="go('week')">新建预约</button>
+    <button v-if="!mail" class="primary" @click="go('week')"><Plus />新建预约</button>
   </div>
-  <section class="panel">
-    <div class="toolbar">
+  <section class="panel personal-panel">
+    <div :class="['toolbar', { 'order-filter': !mail }]">
       <label v-if="mail"
         >阅读状态<select v-model="filter">
           <option value="">全部消息</option>
@@ -133,35 +135,62 @@ function askCancel(b: Booking) {
           >预约单号<input v-model.trim="number" inputmode="numeric" placeholder="输入单号"
         /></label>
       </template>
-      <button @click="resetFilters">重置</button>
-      <button class="icon" aria-label="刷新" @click="refresh"><RotateCw /></button>
+      <div class="row filter-actions">
+        <button @click="resetFilters"><RotateCcw />重置</button>
+        <button class="icon" aria-label="刷新" title="刷新" @click="refresh">
+          <RotateCw :class="{ rotating: loading }" />
+        </button>
+      </div>
     </div>
-    <p v-if="loading" class="empty">正在加载…</p>
+    <p v-if="loading" class="empty" role="status">正在加载…</p>
     <template v-else-if="mail">
-      <div v-for="m in visibleMail" :key="m.id" class="item row spread wrap">
-        <div>
-          <strong :class="{ muted: m.is_read }"
-            >{{ kinds[m.kind] }}&emsp;<small>{{ stamp(m.created_at) }}</small></strong
-          >
+      <div
+        v-for="m in visibleMail"
+        :key="m.id"
+        class="item row mail-entry"
+        :class="{ unread: !m.is_read }"
+      >
+        <div class="tile-icon"><component :is="m.is_read ? MailOpen : Mail" /></div>
+        <div class="grow">
+          <div class="row wrap mail-subject">
+            <strong>{{ kinds[m.kind] }}</strong><small>{{ stamp(m.created_at) }}</small>
+          </div>
           <p>{{ m.body }}</p>
         </div>
-        <span v-if="m.is_read" class="dim">已读</span
-        ><button v-else @click="read(m)">标为已读</button>
+        <span v-if="m.is_read" class="dim read-marker">已读</span>
+        <button v-else class="link" @click="read(m)">标为已读</button>
       </div>
-      <div v-if="!visibleMail.length" class="empty"><Inbox /> 暂无匹配消息</div>
+      <div v-if="!visibleMail.length" class="empty empty-stack">
+        <Inbox /><span>{{
+          filter === 'unread' ? '没有未读消息' : filter ? '暂无已读消息' : '还没有站内信'
+        }}</span>
+        <button v-if="filter" class="link" @click="resetFilters">查看全部消息</button>
+        <small v-else>预约、改期和取消的通知会显示在这里。</small>
+      </div>
     </template>
     <template v-else>
-      <div v-for="b in visibleOrders" :key="b.id" class="item row spread wrap">
-        <div class="stack tight">
+      <div
+        v-for="b in visibleOrders"
+        :key="b.id"
+        class="item row order-entry"
+        :class="{ inactive: b.status !== 'ACTIVE' }"
+      >
+        <div class="date-stamp" aria-hidden="true">
+          <b>{{ b.day.slice(8) }}</b><span>{{ weekday(b.day) }}</span>
+        </div>
+        <div class="stack tight grow">
           <small
             >预约单 #{{ b.id }}&emsp;<span :class="['tag', b.status]">{{
               statuses[b.status]
             }}</span></small
           >
-          <strong>{{ labName(b.lab_id) }}&emsp;/&emsp;{{ deviceName(b.device_id) }}</strong>
-          <span>{{ b.day }}&emsp;{{ slotText(b) }}</span>
+          <strong>{{ labName(b.lab_id) }} / {{ deviceName(b.device_id) }}</strong>
+          <div class="row wrap time-line">
+            <span><CalendarDays />{{ b.day }}</span>
+            <span><Clock3 />{{ clockRange(b) }} · {{ slotText(b) }}</span>
+          </div>
         </div>
-        <div class="row compact">
+        <div class="row compact history-actions">
           <button @click="history(b)">变更记录</button>
           <template v-if="b.editable">
             <button v-if="user?.can_book" @click="openWeek(b.lab_id, b.device_id || 0, b)">
@@ -171,7 +200,17 @@ function askCancel(b: Booking) {
           </template>
         </div>
       </div>
-      <div v-if="!visibleOrders.length" class="empty"><Inbox /> 暂无匹配预约</div>
+      <div v-if="!visibleOrders.length" class="empty empty-stack">
+        <CalendarDays />
+        <template v-if="date || number || filter"
+          ><span>没有符合条件的预约</span
+          ><button class="link" @click="resetFilters">重置条件</button></template
+        >
+        <template v-else
+          ><span>还没有预约记录</span
+          ><button class="link" @click="go('week')">去预约周表</button></template
+        >
+      </div>
     </template>
   </section>
   <Modal
@@ -182,7 +221,7 @@ function askCancel(b: Booking) {
     <div class="info">
       {{ labName(target.lab_id) }} / {{ deviceName(target.device_id) }}<br />{{
         target.day
-      }}&emsp;{{ slotText(target) }}
+      }}&emsp;{{ slotText(target) }} · {{ clockRange(target) }}
     </div>
     <template v-if="cancel">
       <p>取消后将释放全部节次，确认取消本次预约？</p>

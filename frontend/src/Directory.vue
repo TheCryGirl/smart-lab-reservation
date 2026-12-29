@@ -1,6 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Plus, Search, MapPin, ArrowUpRight, PenLine, LibraryBig } from '@lucide/vue'
+import {
+  Plus,
+  Search,
+  MapPin,
+  ArrowUpRight,
+  PenLine,
+  LibraryBig,
+  Monitor,
+  BookOpen,
+  Files,
+  BookMarked,
+  RotateCcw,
+  SearchX,
+} from '@lucide/vue'
 import {
   api,
   admin,
@@ -10,9 +23,30 @@ import {
   labName,
   report,
   refreshCatalog,
+  assistantEntry,
   toast,
 } from './core'
 import Modal from './Modal.vue'
+import LabScene from './LabScene.vue'
+const categoryIcons = {
+  LAB: LibraryBig,
+  DEVICE: Monitor,
+  COURSE: BookOpen,
+  MANUAL: BookMarked,
+  RULE: Files,
+}
+function illustration(code: string) {
+  switch (code.toUpperCase()) {
+    case 'A301':
+      return 'pc'
+    case 'B201':
+      return 'scope'
+    case 'C101':
+      return 'arm'
+    default:
+      return 'lab'
+  }
+}
 const categories = {
   LAB: '实验室',
   DEVICE: '设备',
@@ -98,12 +132,37 @@ async function search() {
 }
 onMounted(() => refreshCatalog().catch(report))
 watch(tab, search)
+function clearQuery() {
+  q.value = ''
+  search()
+}
 function clear() {
   q.value = ''
   tab.value = admin.value ? 'LAB' : ''
   search()
 }
 const reading = ref<Hit>()
+function askAssistant(type: Category, id: number, lab: number) {
+  const isMaterial = type === 'MANUAL' || type === 'RULE'
+  assistantEntry.value = {
+    focus: {
+      course: type === 'COURSE' ? id : 0,
+      lab: type === 'COURSE' ? 0 : lab,
+      device: type === 'DEVICE' ? id : 0,
+      material: isMaterial ? id : 0,
+      window: null,
+    },
+    prompt: isMaterial
+      ? '查看这份资料'
+      : type === 'COURSE'
+        ? '这门课程支持哪些实验室？'
+        : type === 'DEVICE'
+          ? '这台设备在哪里，有什么用途？'
+          : '这间实验室支持哪些课程？',
+  }
+  reading.value = undefined
+  selected.value = 0
+}
 function itemText(hit: Hit) {
   const data = catalog.value
   if (hit.type === 'LAB') return data.labs.find((l) => l.id === hit.id)?.description
@@ -174,71 +233,109 @@ function showSource() {
   <div class="row spread wrap title">
     <div>
       <h1>{{ admin ? '资源管理' : '资源检索' }}</h1>
-      <p>查找实验室、设备及课程，支持操作手册和管理办法全文检索。</p>
+      <p>查询实验室、设备与课程，检索手册和管理办法。</p>
     </div>
     <button v-if="admin && tab" class="primary" @click="edit(tab)">
       <Plus />新增{{ categories[tab] }}
     </button>
   </div>
-  <section class="panel pad stack">
-    <form class="row" @submit.prevent="search">
-      <input
-        v-model.trim="q"
-        class="grow"
-        aria-label="检索关键词"
-        type="search"
-        placeholder="输入名称、编号或资料正文关键词"
-        @input="!($event.target as HTMLInputElement).value && clear()"
-      />
-      <button class="primary"><Search />检索</button
-      ><button type="button" @click="clear">重置</button>
+  <section class="panel pad stack catalog-filter">
+    <form class="row catalog-form" role="search" @submit.prevent="search">
+      <div class="search-box grow">
+        <Search />
+        <input
+          v-model.trim="q"
+          aria-label="检索关键词"
+          type="search"
+          placeholder="搜索名称、编号或资料正文"
+          @input="!($event.target as HTMLInputElement).value && clearQuery()"
+        />
+      </div>
+      <button class="primary">检索</button>
+      <button type="button" aria-label="重置" @click="clear"><RotateCcw /><span>重置</span></button>
     </form>
-    <div class="row wrap tabs">
-      <button v-if="!admin" :class="{ active: !tab }" @click="tab = ''">全部</button>
-      <button v-for="(v, k) in categories" :key="k" :class="{ active: tab === k }" @click="tab = k">
-        {{ v }}
+    <div class="row wrap tabs" role="group" aria-label="资源类型">
+      <button v-if="!admin" :aria-pressed="!tab" :class="{ active: !tab }" @click="tab = ''">
+        全部
+      </button>
+      <button
+        v-for="(v, k) in categories"
+        :key="k"
+        :aria-pressed="tab === k"
+        :class="{ active: tab === k }"
+        @click="tab = k"
+      >
+        <component :is="categoryIcons[k]" />{{ v }}
       </button>
     </div>
   </section>
-  <div v-if="!viewHits" class="cards top">
-    <section v-for="r in rooms" :key="r.id" class="panel room stack">
-      <div class="room-code"><LibraryBig />{{ r.code }}</div>
-      <div>
-        <h2>{{ r.name }}</h2>
-        <p class="row compact"><MapPin />{{ r.location }}</p>
-      </div>
-      <div class="grow words">{{ r.description }}</div>
-      <small
-        >{{ r.devices.length }} 台设备&emsp;{{ r.courses.length }} 门课程&emsp;{{
-          r.materials.length
-        }}
-        份资料</small
-      >
-      <div class="row">
-        <button @click="selected = r.id">查看详情</button
-        ><button v-if="admin" @click="edit('LAB', r.id)"><PenLine />编辑</button
-        ><button v-else class="primary" @click="openWeek(r.id)">预约周表<ArrowUpRight /></button>
-      </div>
-    </section>
-  </div>
-  <section v-else class="panel pad top">
-    <h2>{{ searched ? '检索结果' : '资源列表' }} · {{ results.length }}</h2>
-    <div v-if="!results.length" class="empty">暂未找到匹配资源，可重置条件后重试。</div>
-    <div v-for="r in results" :key="r.type + '-' + r.id + '-' + r.lab_id" class="item">
-      <div class="row wrap spread">
-        <div>
-          <small>{{ categories[r.type] }}&emsp;/&emsp;{{ labName(r.lab_id) }}</small>
-          <h3>{{ r.title }}</h3>
+  <template v-if="!viewHits">
+    <div class="row results-summary">
+      <h2>实验室一览</h2>
+      <small>共 {{ rooms.length }} 间</small>
+    </div>
+    <div v-if="!rooms.length" class="empty panel"><LibraryBig /> 暂无实验室</div>
+    <div class="cards">
+      <section v-for="r in rooms" :key="r.id" class="panel room">
+        <div :class="['room-art', 'art-' + illustration(r.code)]">
+          <LabScene :unit="illustration(r.code)" />
+          <div class="room-code">
+            <small>实验室编号</small><strong>{{ r.code }}</strong>
+          </div>
         </div>
-        <div class="row compact">
-          <button @click="reading = r">查看内容</button>
-          <button v-if="admin" @click="edit(r.type, r.id)"><PenLine />编辑</button>
-          <button v-else @click="openWeek(r.lab_id, r.type === 'DEVICE' ? r.id : 0)">
-            预约周表<ArrowUpRight />
-          </button>
+        <div class="room-detail">
+          <div>
+            <h2>{{ r.name }}</h2>
+            <p v-if="r.location" class="row compact"><MapPin />{{ r.location }}</p>
+          </div>
+          <div class="grow words">{{ r.description || '暂无实验室介绍' }}</div>
+          <div class="room-meta">
+            <span
+              ><b>{{ r.devices.length }}</b> 台设备</span
+            >
+            <span
+              ><b>{{ r.courses.length }}</b> 门课程</span
+            >
+            <span
+              ><b>{{ r.materials.length }}</b> 份资料</span
+            >
+          </div>
+          <div class="row equal">
+            <button @click="selected = r.id">查看详情</button>
+            <button v-if="admin" @click="edit('LAB', r.id)"><PenLine />编辑</button>
+            <button v-else class="primary" @click="openWeek(r.id)">预约周表<ArrowUpRight /></button>
+          </div>
         </div>
+      </section>
+    </div>
+  </template>
+  <section v-else class="panel pad top search-results">
+    <div class="row">
+      <h2>{{ searched ? '检索结果' : '资源列表' }}</h2>
+      <span class="dim" aria-live="polite">共 {{ results.length }} 条</span>
+    </div>
+    <div v-if="!results.length" class="empty empty-stack">
+      <SearchX /><span>没有匹配的资源，请试试其他关键词。</span
+      ><button class="link" @click="clear">重置条件</button>
+    </div>
+    <div
+      v-for="r in results"
+      :key="r.type + '-' + r.id + '-' + r.lab_id"
+      class="item row search-hit"
+    >
+      <div class="tile-icon"><component :is="categoryIcons[r.type]" /></div>
+      <div class="grow">
+        <small>{{ categories[r.type] }} / {{ labName(r.lab_id) }}</small>
+        <h3>{{ r.title }}</h3>
+        <p v-if="r.snippet" class="words">{{ r.snippet }}</p>
       </div>
-      <p v-if="r.snippet" class="words">{{ r.snippet }}</p>
+      <div class="row compact hit-actions">
+        <button @click="reading = r">查看内容</button>
+        <button v-if="admin" @click="edit(r.type, r.id)"><PenLine />编辑</button>
+        <button v-else @click="openWeek(r.lab_id, r.type === 'DEVICE' ? r.id : 0)">
+          预约周表<ArrowUpRight />
+        </button>
+      </div>
     </div>
   </section>
   <Modal v-if="detail" wide :title="labName(detail.id)" @close="selected = 0">
@@ -251,6 +348,9 @@ function showSource() {
     >
       <strong>{{ c.code }}&emsp;{{ c.name }}</strong>
       <p>{{ c.description }}</p>
+      <button v-if="!admin" class="link" @click="askAssistant('COURSE', c.id, selected)">
+        问预约助手
+      </button>
     </div>
     <h3>实验设备</h3>
     <div
@@ -262,7 +362,10 @@ function showSource() {
         <strong>{{ d.code }}&emsp;{{ d.name }}</strong>
         <p>{{ d.description }}</p>
       </div>
-      <button v-if="!admin" @click="openWeek(selected, d.id)">预约此设备</button>
+      <div v-if="!admin" class="row wrap">
+        <button class="link" @click="askAssistant('DEVICE', d.id, selected)">问预约助手</button>
+        <button @click="openWeek(selected, d.id)">预约此设备</button>
+      </div>
     </div>
     <h3>手册与管理办法</h3>
     <details
@@ -272,12 +375,24 @@ function showSource() {
     >
       <summary>{{ m.title }}</summary>
       <p class="words">{{ m.content }}</p>
+      <button v-if="!admin" class="link" @click="askAssistant(m.type, m.id, m.lab_id)">
+        问预约助手
+      </button>
     </details>
   </Modal>
   <Modal v-if="reading" :title="reading.title" @close="reading = undefined">
     <small>{{ categories[reading.type] }} · {{ labName(reading.lab_id) }}</small>
     <p class="words">{{ itemText(reading) || reading.snippet || '暂无说明' }}</p>
-    <button @click="showSource">查看所属实验室</button>
+    <div class="row wrap">
+      <button @click="showSource">查看所属实验室</button>
+      <button
+        v-if="!admin"
+        class="primary"
+        @click="askAssistant(reading.type, reading.id, reading.lab_id)"
+      >
+        问预约助手
+      </button>
+    </div>
   </Modal>
   <Modal
     v-if="editing"
